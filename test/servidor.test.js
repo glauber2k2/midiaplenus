@@ -1,5 +1,6 @@
 import test, { beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { criarDrive } from '../src/drive.js';
 import worker from '../src/index.js';
 import { onRequest } from '../functions/api/[[rota]].js';
 import { iniciarDriveFalso } from './drive-falso.js';
@@ -160,4 +161,21 @@ test('o endereço do Pages usa o mesmo servidor, com a mesma chave', async () =>
   const pedir = (chave) => onRequest({ env, request: new Request('https://midiaplenus.exemplo/api/acesso', { headers: { 'x-chave': chave } }) });
   assert.equal((await pedir(CHAVE)).status, 204);
   assert.equal((await pedir('errada')).status, 401);
+});
+
+test('consulta o espaço e abre o envio ao mesmo tempo, para cada arquivo começar antes', async () => {
+  let abriu;
+  const aberto = new Promise((r) => { abriu = r; });
+  const buscar = async (url) => {
+    if (String(url).includes('/token')) return Response.json({ access_token: 'x', expires_in: 3600 });
+    if (String(url).includes('/about')) { // só responde depois que a abertura também foi pedida
+      await Promise.race([aberto, new Promise((_, erro) => { setTimeout(() => erro(new Error('esperou a consulta de espaço')), 500); })]);
+      return Response.json({ storageQuota: { limit: '100', usage: '95' } });
+    }
+    abriu();
+    return new Response(null, { headers: { location: 'https://sessao' } });
+  };
+  const drive = criarDrive({ GOOGLE_REFRESH_TOKEN: 'paralelo' }, buscar);
+  assert.equal(await drive.abrirEnvio({ pastaId: 'p', nome: 'a', mime: 'image/png', tamanho: 5, origem: 'https://x' }), 'https://sessao');
+  await assert.rejects(drive.abrirEnvio({ pastaId: 'p', nome: 'a', mime: 'image/png', tamanho: 6, origem: 'https://x' }), { codigo: 'sem_espaco' });
 });

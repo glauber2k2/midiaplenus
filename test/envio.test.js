@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { enviarArquivo, SessaoExpirada, PARTE } from '../public/envio.js';
+import { enviarArquivo, SessaoExpirada } from '../public/envio.js';
 import { criarDrive } from '../src/drive.js';
 import { iniciarDriveFalso } from './drive-falso.js';
 
@@ -35,31 +35,19 @@ async function preparar(t, tamanho) {
   return { falso, opcoes, inicios, progresso, chegouIgual };
 }
 
-test('partes respeitam o múltiplo de 256 KB do Google', () => {
-  assert.equal(PARTE, 16 * MB);
-  assert.equal(PARTE % (256 * 1024), 0);
-});
-
-test('envia em partes e chega idêntico', async (t) => {
-  const { opcoes, inicios, progresso, chegouIgual } = await preparar(t, 2 * PARTE + 123);
-  await enviarArquivo(opcoes);
-  assert.deepEqual(inicios, [0, PARTE, 2 * PARTE]);
-  assert.equal(progresso.at(-1), 2 * PARTE + 123);
-  chegouIgual();
-});
-
-test('tamanho exato de uma parte', async (t) => {
-  const { opcoes, inicios, chegouIgual } = await preparar(t, PARTE);
+test('envia tudo em um pedido só, sem pausas, e chega idêntico', async (t) => {
+  const { opcoes, inicios, progresso, chegouIgual } = await preparar(t, 40 * MB + 123);
   await enviarArquivo(opcoes);
   assert.deepEqual(inicios, [0]);
+  assert.equal(progresso.at(-1), 40 * MB + 123);
   chegouIgual();
 });
 
-test('queda no meio da parte continua do byte que o Drive confirmou', async (t) => {
-  const { falso, opcoes, inicios, chegouIgual } = await preparar(t, PARTE + 5 * MB);
+test('quedas no meio continuam do byte que o Drive confirmou', async (t) => {
+  const { falso, opcoes, inicios, chegouIgual } = await preparar(t, 21 * MB);
   falso.estado.derrubarApos = 3 * MB;
-  await enviarArquivo(opcoes);
-  assert.deepEqual(inicios, [0, 3 * MB, 3 * MB + PARTE]);
+  await enviarArquivo({ ...opcoes, esperar: async (falhas) => { if (inicios.length === 1) falso.estado.derrubarApos = 5 * MB; assert.equal(falhas, 1); } });
+  assert.deepEqual(inicios, [0, 3 * MB, 8 * MB]);
   chegouIgual();
 });
 

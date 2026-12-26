@@ -96,14 +96,19 @@ export function criarDrive(env, buscar = (...a) => fetch(...a)) {
     },
 
     async abrirEnvio({ pastaId, nome, mime, tamanho, origem }) {
-      if (await this.espacoLivre() < tamanho) throw semEspaco();
-      const r = await chamar('/upload/drive/v3/files?uploadType=resumable&fields=id,size', {
+      await obterToken(); // uma vez só para os dois pedidos
+      const abertura = chamar('/upload/drive/v3/files?uploadType=resumable&fields=id,size', {
         metodo: 'POST',
         corpo: { name: nome, mimeType: mime, parents: [pastaId] },
         // O Google libera o envio direto do navegador só para a origem informada aqui.
         cabecalhos: { origin: origem, 'x-upload-content-type': mime, 'x-upload-content-length': String(tamanho) },
       });
-      return r.headers.get('location');
+      // Ao mesmo tempo, para não somar as esperas. Uma sessão aberta à toa não cria arquivo e vence sozinha.
+      const [espaco, aberta] = await Promise.allSettled([this.espacoLivre(), abertura]);
+      if (espaco.status === 'rejected') throw espaco.reason;
+      if (espaco.value < tamanho) throw semEspaco();
+      if (aberta.status === 'rejected') throw aberta.reason;
+      return aberta.value.headers.get('location');
     },
 
     async situacao(sessao, tamanho) {

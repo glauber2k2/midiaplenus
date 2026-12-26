@@ -50,7 +50,9 @@ export async function iniciarDriveFalso({ porta = 0, guardarBytes = true } = {})
       };
       const faixa = req.headers['content-range'] ?? '';
       if (/^bytes \*\/\d+$/.test(faixa)) { await lerCorpo(); return s.arquivoId ? final() : parcial(); }
-      const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(faixa);
+      // Sem faixa (segundo plano): o arquivo vem inteiro do começo, e o Google troca o que já tinha.
+      if (req.method === 'POST' && !faixa) { s.recebido = 0; s.partes = []; }
+      const m = req.method === 'POST' && !faixa ? [0, 0, 0, s.tamanho] : /^bytes (\d+)-(\d+)\/(\d+)$/.exec(faixa);
       if (!m || Number(m[1]) !== s.recebido || Number(m[3]) !== s.tamanho) { await lerCorpo(); return json(400, { error: 'faixa' }, cors); }
       const corte = estado.derrubarApos;
       let aceitos = 0;
