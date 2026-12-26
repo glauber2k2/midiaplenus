@@ -18,4 +18,4 @@
 - [x] 4. `public/segundo-plano.js`: `enviarPacote({ registro, id, titulo, envios })`, `acompanhar(pacote, { aoProgredir, paciencia, conectado })`. `public/sw.js`: aviso final. Teste: `test/segundo-plano.test.js`.
 - [x] 5. `public/app.js`: fila, sessões adiantadas, pacote, recuperação ao abrir, textos. Guia, ajuda, privacidade e planejamento.
 - [x] 6. Navegador real: fotos, pacote, aba fechada, recusa, cancelamento, queda, zip.
-- [ ] 7. Publicar nos dois endereços e conferir.
+- [x] 7. Publicar nos dois endereços e conferir.
