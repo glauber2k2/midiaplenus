@@ -1,0 +1,16 @@
+{
+  "name": "upload-plenus",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-timeout=30000 \"test/*.test.js\"",
+    "simular": "node scripts/simular.mjs",
+    "autorizar": "node scripts/autorizar.mjs",
+    "link": "node scripts/link.mjs",
+    "publicar": "wrangler deploy --secrets-file .dev.vars"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

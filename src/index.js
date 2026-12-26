@@ -1,0 +1,63 @@
+import { criarDrive } from './drive.js';
+import { ErroApi, TIPOS, validarArquivo, validarData } from './regras.js';
+
+const rotas = {
+  'GET /api/acesso': async () => null,
+
+  'POST /api/pastas': async ({ corpo, drive }) => {
+    if (typeof corpo.tipo !== 'string' || !Object.hasOwn(TIPOS, corpo.tipo)) {
+      throw new ErroApi(400, 'tipo_invalido', 'Escolha o que você vai enviar.');
+    }
+    return { pastaId: await drive.pastaDaData(corpo.tipo, validarData(corpo.data)) };
+  },
+
+  'POST /api/envios': async ({ corpo, drive, origem }) => {
+    if (typeof corpo.pastaId !== 'string' || !/^[\w-]{10,100}$/.test(corpo.pastaId)) {
+      throw new ErroApi(400, 'pasta_invalida', 'Pasta inválida.');
+    }
+    return { sessao: await drive.abrirEnvio({ ...validarArquivo(corpo), pastaId: corpo.pastaId, origem }) };
+  },
+
+  'POST /api/envios/situacao': async ({ corpo, drive }) => {
+    if (!Number.isSafeInteger(corpo.tamanho) || corpo.tamanho <= 0) throw new ErroApi(400, 'tamanho_invalido', 'Tamanho inválido.');
+    return drive.situacao(corpo.sessao, corpo.tamanho);
+  },
+};
+
+export default {
+  async fetch(request, env) {
+    try {
+      const url = new URL(request.url);
+      const rota = rotas[`${request.method} ${url.pathname}`];
+      if (!rota) throw new ErroApi(404, 'nao_encontrado', 'Página não encontrada.');
+      await conferirChave(request.headers.get('x-chave') ?? '', env.CHAVE_LINK);
+      const corpo = request.method === 'POST' ? await lerCorpo(request) : null;
+      const resposta = await rota({ corpo, drive: criarDrive(env), origem: url.origin });
+      return resposta ? json(200, resposta) : new Response(null, { status: 204 });
+    } catch (erro) {
+      if (erro instanceof ErroApi) return json(erro.status, { codigo: erro.codigo, mensagem: erro.message });
+      console.error(erro);
+      return json(500, { codigo: 'erro_interno', mensagem: 'Algo deu errado. Tente de novo.' });
+    }
+  },
+};
+
+async function conferirChave(recebida, esperada) {
+  if (!esperada) throw new Error('CHAVE_LINK não configurada');
+  const resumo = async (t) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+  const [a, b] = await Promise.all([resumo(recebida), resumo(esperada)]);
+  // Comparação em tempo constante, para não dar pistas sobre a chave.
+  if (a.reduce((dif, byte, i) => dif | (byte ^ b[i]), 0) !== 0) {
+    throw new ErroApi(401, 'link_invalido', 'Abra a página pelo link enviado pela equipe de mídia.');
+  }
+}
+
+async function lerCorpo(request) {
+  const corpo = await request.json().catch(() => null);
+  if (!corpo || typeof corpo !== 'object') throw new ErroApi(400, 'pedido_invalido', 'Pedido inválido.');
+  return corpo;
+}
+
+function json(status, corpo) {
+  return Response.json(corpo, { status, headers: { 'cache-control': 'no-store' } });
+}

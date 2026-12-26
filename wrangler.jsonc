@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "upload-plenus",
+  "account_id": "ae299e42ce242d97855b055df75753f7",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "run_worker_first": ["/api/*"] },
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#002130">
+  <title>Mídia Social Plenus</title>
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="estilo.css">
+  <link rel="modulepreload" href="envio.js">
+  <script type="module" src="app.js"></script>
+</head>
+<body class="inicio">
+  <div class="barra">
+    <span class="largo">Envio de fotos e vídeos</span>
+    <img src="logo.svg" alt="Rede Plenus" width="122" height="44">
+    <button type="button" id="abrir-uploads" class="acao-topo" aria-label="Abrir uploads">
+      <span class="com-numero">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        <b id="na-fila" hidden></b>
+      </span>
+      <span class="largo">Uploads</span>
+    </button>
+  </div>
+
+  <header class="topo">
+    <h1>Mídia Social <span>Plenus</span></h1>
+    <p id="pergunta">O que você vai enviar?</p>
+  </header>
+
+  <main class="miolo">
+    <section id="bloqueio" class="cartao" hidden>
+      <h2>Este link não está valendo</h2>
+      <p>Abra a página pelo link mais recente enviado pela equipe de mídia.</p>
+    </section>
+
+    <div id="formulario">
+      <section id="tipos" aria-labelledby="pergunta">
+        <button type="button" class="tipo" data-tipo="story" aria-pressed="false"><i class="glifo"></i><span><b>Story</b><small>Vertical, 9:16</small></span></button>
+        <button type="button" class="tipo" data-tipo="captacao" aria-pressed="false"><i class="glifo"></i><span><b>Captação</b><small>Horizontal, 16:9</small></span></button>
+        <button type="button" class="tipo" data-tipo="conteudo" aria-pressed="false"><i class="glifo"></i><span><b>Conteúdo</b><small>Feed, 4:5</small></span></button>
+        <button type="button" class="tipo" data-tipo="outro" aria-pressed="false"><i class="glifo"></i><span><b>Outro</b><small>Qualquer formato</small></span></button>
+        <p id="aviso" role="alert"></p>
+      </section>
+
+      <div class="passos">
+        <section id="calendario" class="cartao recuo" aria-label="Data do culto">
+          <div class="escolhida">
+            <div class="data">
+              <span id="dia"></span>
+              <span><small>Data do culto</small><b id="semana"></b><small id="mes-ano"></small></span>
+              <button type="button" id="mudar-data" aria-expanded="false" aria-controls="mes">Mudar</button>
+            </div>
+            <div class="atalhos">
+              <button type="button" class="ficha" id="atalho-hoje">Hoje</button>
+              <button type="button" class="ficha" id="atalho-sabado">Último sábado</button>
+            </div>
+          </div>
+          <div class="dobra" id="mes"><div>
+            <div class="navegar">
+              <button type="button" class="seta" id="mes-anterior" aria-label="Mês anterior"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button>
+              <b id="mes-visto" aria-live="polite"></b>
+              <button type="button" class="seta" id="mes-seguinte" aria-label="Próximo mês"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4 6 6-6 6"/></svg></button>
+            </div>
+            <div class="folhinha">
+              <div class="nomes" aria-hidden="true"><span>dom</span><span>seg</span><span>ter</span><span>qua</span><span>qui</span><span>sex</span><span>sáb</span></div>
+              <div id="dias" role="group" aria-label="Dias do mês"></div>
+            </div>
+          </div></div>
+        </section>
+
+        <section class="cartao recuo arquivos" aria-label="Arquivos">
+          <div class="palco">
+            <button type="button" id="escolher" class="quadro vazio">
+              <i class="canto"></i><i class="canto"></i><i class="canto"></i><i class="canto"></i>
+              <svg id="seta-envio" width="40" height="40" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 37V8M9 21 22 8l13 13"/></svg>
+              <span class="pilula" id="chamada">Escolha o tipo primeiro</span>
+              <span class="largo" id="apoio">ou arraste os arquivos para cá</span>
+            </button>
+          </div>
+          <input type="file" id="arquivos" accept="image/*,video/*" multiple hidden>
+          <p id="dica-iphone" class="dica" hidden>No iPhone, vídeos grandes podem demorar um pouco para aparecer na lista.</p>
+          <p class="destino">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2.5 3H19a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span>Vai para <b id="destino">a pasta do tipo escolhido</b></span>
+          </p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="rodape">
+    <img src="logo.svg" alt="" width="110" height="40">
+    <nav aria-label="Rodapé"><button type="button" id="abrir-ajuda">Como enviar</button><a href="sobre">Sobre</a><a href="privacidade">Privacidade</a></nav>
+    <span>Equipe de mídia da Rede Plenus</span>
+  </footer>
+
+  <section id="envios" aria-label="Seus envios">
+    <div class="envios-topo">
+      <button type="button" id="abrir-painel" aria-expanded="false" aria-controls="painel">
+        <span class="anel-geral">
+          <svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke-width="4" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle id="arco-geral" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="0 200" transform="rotate(-90 22 22)"/></svg>
+          <svg class="subindo" width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 18V4M5 10l6-6 6 6"/></svg>
+          <svg class="certo" width="20" height="20" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 14 5.5 5.5L21 7.5"/></svg>
+          <svg class="alerta-geral" width="20" height="20" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M13 5v10M13 21v.1"/></svg>
+        </span>
+        <span class="textos"><b class="titulo" role="status"></b><span class="subtitulo"></span></span>
+        <span class="icone-topo so-aberto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+      </button>
+      <button type="button" class="icone-topo so-aberto" id="ampliar" aria-label="Abrir uploads em tela cheia"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
+    </div>
+    <div class="dobra" id="painel"><div><div class="rolagem">
+      <dl id="resumo"></dl>
+      <ul id="lista" class="lista"></ul>
+    </div></div></div>
+  </section>
+
+  <dialog id="uploads" aria-labelledby="titulo-uploads">
+    <div class="pagina-topo">
+      <button type="button" class="acao-topo" data-fechar aria-label="Voltar"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
+      <h2 id="titulo-uploads">Uploads</h2>
+      <img src="logo.svg" alt="" width="100" height="36">
+    </div>
+    <div class="pagina-corpo"><div>
+      <section class="cartao vazia" id="sem-uploads">
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        <h3>Nenhum upload ainda</h3>
+        <p>Os arquivos que você enviar aparecem aqui, separados por pasta.</p>
+      </section>
+      <section class="cartao geral" id="geral" hidden>
+        <div class="linha"><h3 class="titulo"></h3><b id="porcento"></b></div>
+        <progress id="barra-geral" max="1" value="0" aria-label="Progresso geral"></progress>
+        <p class="subtitulo"></p>
+        <dl id="numeros"></dl>
+      </section>
+      <div id="grupos"></div>
+      <button type="button" class="principal" data-fechar id="enviar-mais">Escolher o que enviar</button>
+    </div></div>
+  </dialog>
+
+  <dialog id="ajuda" aria-labelledby="titulo-ajuda">
+    <div class="linha">
+      <h2 id="titulo-ajuda">Como enviar</h2>
+      <button type="button" class="redondo" data-fechar aria-label="Fechar"><svg width="18" height="18" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg></button>
+    </div>
+    <ol>
+      <li>Toque no tipo: Story, Captação, Conteúdo ou Outro.</li>
+      <li>Confira a data do culto em que você gravou.</li>
+      <li>Escolha as fotos e os vídeos. O envio começa sozinho.</li>
+      <li>Espere os envios ficarem concluídos antes de fechar.</li>
+    </ol>
+    <p>Prefira o Wi-Fi: um vídeo 4K de 5 minutos pode passar de 2 GB. Se a internet cair, o envio continua quando ela voltar.</p>
+  </dialog>
+
+  <template id="modelo">
+    <li class="item">
+      <span class="miniatura" aria-hidden="true"><i><svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M3 1.5v9l7.5-4.5z"/></svg></i></span>
+      <span class="textos">
+        <span class="nome"></span><span class="info"></span><span class="alerta" hidden></span>
+        <button type="button" class="repetir" hidden>Tentar de novo</button>
+      </span>
+      <button type="button" class="redondo cancelar"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke-width="3" aria-hidden="true"><circle class="trilho" cx="16" cy="16" r="13"/><circle class="arco" cx="16" cy="16" r="13" pathLength="100" stroke-dasharray="0 200" transform="rotate(-90 16 16)"/><path d="m12 12 8 8M20 12l-8 8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <span class="feito" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="13" fill="currentColor"/><path d="m8.5 14.5 3.8 3.8 7.5-8" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    </li>
+  </template>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&amp;display=swap">
+</body>
+</html>
