@@ -9,6 +9,8 @@ export async function iniciarDriveFalso({ porta = 0, guardarBytes = true } = {})
     tokenInvalido: false, tamanhoErrado: false, atrasoCriar: 0,
     derrubarApos: null, // bytes aceitos na próxima parte antes de cortar a conexão
     perderRespostaFinal: false,
+    recusarInteiro: false, // o envio em segundo plano falha de vez
+    lentidao: 0, // ms de espera por pedaço recebido
   };
   let relogio = Date.now();
   const servidor = http.createServer(async (req, res) => {
@@ -51,6 +53,7 @@ export async function iniciarDriveFalso({ porta = 0, guardarBytes = true } = {})
       const faixa = req.headers['content-range'] ?? '';
       if (/^bytes \*\/\d+$/.test(faixa)) { await lerCorpo(); return s.arquivoId ? final() : parcial(); }
       // Sem faixa (segundo plano): o arquivo vem inteiro do começo, e o Google troca o que já tinha.
+      if (req.method === 'POST' && !faixa && estado.recusarInteiro) { await lerCorpo(); return json(403, { error: 'recusado' }, cors); }
       if (req.method === 'POST' && !faixa) { s.recebido = 0; s.partes = []; }
       const m = req.method === 'POST' && !faixa ? [0, 0, 0, s.tamanho] : /^bytes (\d+)-(\d+)\/(\d+)$/.exec(faixa);
       if (!m || Number(m[1]) !== s.recebido || Number(m[3]) !== s.tamanho) { await lerCorpo(); return json(400, { error: 'faixa' }, cors); }
@@ -59,6 +62,7 @@ export async function iniciarDriveFalso({ porta = 0, guardarBytes = true } = {})
       for await (let c of req) {
         if (corte !== null) c = c.subarray(0, Math.max(0, corte - aceitos));
         if (guardarBytes) s.partes.push(c);
+        if (estado.lentidao) await new Promise((r) => { setTimeout(r, estado.lentidao); });
         aceitos += c.length; s.recebido += c.length;
         if (corte !== null && aceitos >= corte) { estado.derrubarApos = null; return req.socket.destroy(); }
       }

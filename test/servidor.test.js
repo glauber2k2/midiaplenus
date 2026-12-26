@@ -98,7 +98,7 @@ test('pedidos simultâneos terminam na mesma pasta, sem duplicatas', async () =>
 
 test('abre o envio com a origem da página e grava na pasta certa', async () => {
   const sessao = await novaSessao(5);
-  assert.equal(drive.estado.pedidos.at(-1).origem, 'https://upload.exemplo');
+  assert.equal(drive.estado.pedidos.find((p) => p.metodo === 'POST' && p.caminho.startsWith('/upload/')).origem, 'https://upload.exemplo');
   assert.equal((await put(sessao, Buffer.from('abcde'), 0, 5)).status, 200);
   const r = await chamar('/api/envios/situacao', { sessao, tamanho: 5 });
   assert.deepEqual(r.json, { completo: true, recebido: 5 });
@@ -118,6 +118,19 @@ test('acusa arquivo que chegou com tamanho diferente', async () => {
   const sessao = await novaSessao(5);
   await put(sessao, Buffer.from('abcde'), 0, 5);
   assert.equal((await chamar('/api/envios/situacao', { sessao, tamanho: 5 })).status, 502);
+});
+
+test('vídeo cancelado que chegou mesmo assim vai para a lixeira, e só ele', async () => {
+  const [cancelado, outro] = [await novaSessao(5), await novaSessao(5)];
+  assert.deepEqual((await chamar('/api/envios/descartar', { sessao: cancelado, tamanho: 5 })).json, { descartado: false });
+  await put(cancelado, Buffer.from('abcde'), 0, 5);
+  await put(outro, Buffer.from('fghij'), 0, 5);
+  assert.deepEqual((await chamar('/api/envios/descartar', { sessao: cancelado, tamanho: 5 })).json, { descartado: true });
+  const videos = [...drive.estado.arquivos.values()].filter((f) => f.name === 'louvor.mov');
+  assert.deepEqual(videos.map((f) => [f.bytes.toString(), Boolean(f.trashed)]), [['abcde', true], ['fghij', false]]);
+  const sumiu = `${drive.base}/upload/drive/v3/files?uploadType=resumable&upload_id=sumiu`;
+  assert.deepEqual((await chamar('/api/envios/descartar', { sessao: sumiu, tamanho: 5 })).json, { descartado: false });
+  assert.equal((await chamar('/api/envios/descartar', { sessao: 'https://outro.site/x', tamanho: 5 })).status, 400);
 });
 
 test('recusa endereço de envio que não seja do Drive', async () => {

@@ -12,10 +12,10 @@
 5. Escolher de novo um vídeo interrompido: não é tratado como repetido.
 
 ## Tarefas
-- [ ] 1. `public/envio.js`: `enviarArquivo` manda `arquivo.slice(inicio)` em um pedido; sai `PARTE`. Teste: `test/envio.test.js`.
-- [ ] 2. `src/drive.js`: `abrirEnvio` consulta espaço e abre ao mesmo tempo; falta de espaço tem prioridade no erro. Teste: `test/servidor.test.js`.
-- [ ] 3. `public/fila.js`: `proximos(itens)`, `repartir(bytes, tamanhos)`, `PESADO`. Teste: `test/fila.test.js`.
-- [ ] 4. `public/segundo-plano.js`: `enviarPacote({ registro, id, titulo, envios })`, `acompanhar(pacote, { aoProgredir, paciencia, conectado })`. `public/sw.js`: aviso final. Teste: `test/segundo-plano.test.js`.
-- [ ] 5. `public/app.js`: fila, sessões adiantadas, pacote, recuperação ao abrir, textos. Guia, ajuda, privacidade e planejamento.
-- [ ] 6. Navegador real: fotos, pacote, aba fechada, recusa, cancelamento, queda, zip.
+- [x] 1. `public/envio.js`: `enviarArquivo` manda `arquivo.slice(inicio)` em um pedido; sai `PARTE`. Teste: `test/envio.test.js`.
+- [x] 2. `src/drive.js`: `abrirEnvio` consulta espaço e abre ao mesmo tempo; falta de espaço tem prioridade no erro. Teste: `test/servidor.test.js`.
+- [x] 3. `public/fila.js`: `proximos(itens)`, `repartir(bytes, tamanhos)`, `PESADO`. Teste: `test/fila.test.js`.
+- [x] 4. `public/segundo-plano.js`: `enviarPacote({ registro, id, titulo, envios })`, `acompanhar(pacote, { aoProgredir, paciencia, conectado })`. `public/sw.js`: aviso final. Teste: `test/segundo-plano.test.js`.
+- [x] 5. `public/app.js`: fila, sessões adiantadas, pacote, recuperação ao abrir, textos. Guia, ajuda, privacidade e planejamento.
+- [x] 6. Navegador real: fotos, pacote, aba fechada, recusa, cancelamento, queda, zip.
 - [ ] 7. Publicar nos dois endereços e conferir.

@@ -82,6 +82,10 @@ export function criarDrive(env, buscar = (...a) => fetch(...a)) {
   const pastaDoAno = (ano) => garantirPasta(`ano:${ano}`, ano, pastaRaiz);
   const pastaDoTipo = (ano, tipo) => garantirPasta(`tipo:${ano}:${tipo}`, TIPOS[tipo], () => pastaDoAno(ano));
 
+  const perguntar = (sessao, tamanho) => buscar(validarSessao(sessao, api), {
+    method: 'PUT', headers: { 'content-range': `bytes */${tamanho}` }, redirect: 'manual',
+  });
+
   return {
     pastaRaiz,
     pastaDaData: (tipo, data) => garantirPasta(`dia:${tipo}:${data}`, data, () => pastaDoTipo(data.slice(0, 4), tipo)),
@@ -112,9 +116,7 @@ export function criarDrive(env, buscar = (...a) => fetch(...a)) {
     },
 
     async situacao(sessao, tamanho) {
-      const r = await buscar(validarSessao(sessao, api), {
-        method: 'PUT', headers: { 'content-range': `bytes */${tamanho}` }, redirect: 'manual',
-      });
+      const r = await perguntar(sessao, tamanho);
       if (r.status === 308) {
         const ultimo = /^bytes=0-(\d+)$/.exec(r.headers.get('range') ?? '')?.[1];
         return { completo: false, recebido: ultimo === undefined ? 0 : Number(ultimo) + 1 };
@@ -124,6 +126,17 @@ export function criarDrive(env, buscar = (...a) => fetch(...a)) {
       const { size } = await r.json();
       if (Number(size) !== tamanho) throw new ErroApi(502, 'tamanho_diferente', 'O arquivo chegou incompleto. Envie de novo.');
       return { completo: true, recebido: tamanho };
+    },
+
+    // O navegador não consegue parar um envio em segundo plano: se o arquivo cancelado chegou, sai daqui.
+    // Só alcança o arquivo desta sessão, e pela lixeira.
+    async descartar(sessao, tamanho) {
+      const r = await perguntar(sessao, tamanho);
+      if (r.status === 308 || r.status === 404 || r.status === 410) return { descartado: false };
+      if (!r.ok) throw falhaGoogle('descartar', r.status);
+      const { id } = await r.json();
+      await chamar(`/drive/v3/files/${id}`, { metodo: 'PATCH', corpo: { trashed: true } });
+      return { descartado: true };
     },
   };
 }

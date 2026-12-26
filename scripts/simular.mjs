@@ -23,6 +23,8 @@ http.createServer(async (req, res) => {
     return res.end(JSON.stringify(drive.ativos().map((a) => ({ caminho: caminho(a), size: a.size }))));
   }
   if (url.pathname === '/simular/cortar') { drive.estado.derrubarApos = Number(url.searchParams.get('bytes')); return res.end('ok'); }
+  if (url.pathname === '/simular/recusar') { drive.estado.recusarInteiro = true; return res.end('ok'); }
+  if (url.pathname === '/simular/lento') { drive.estado.lentidao = Number(url.searchParams.get('ms')); return res.end('ok'); }
   if (url.pathname.startsWith('/api/')) {
     const partes = []; for await (const p of req) partes.push(p);
     const r = await worker.fetch(new Request(url, { method: req.method, headers: req.headers, body: partes.length ? Buffer.concat(partes) : undefined }), env);

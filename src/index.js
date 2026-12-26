@@ -18,11 +18,15 @@ const rotas = {
     return { sessao: await drive.abrirEnvio({ ...validarArquivo(corpo), pastaId: corpo.pastaId, origem }) };
   },
 
-  'POST /api/envios/situacao': async ({ corpo, drive }) => {
-    if (!Number.isSafeInteger(corpo.tamanho) || corpo.tamanho <= 0) throw new ErroApi(400, 'tamanho_invalido', 'Tamanho inválido.');
-    return drive.situacao(corpo.sessao, corpo.tamanho);
-  },
+  'POST /api/envios/situacao': async ({ corpo, drive }) => drive.situacao(corpo.sessao, lerTamanho(corpo)),
+
+  'POST /api/envios/descartar': async ({ corpo, drive }) => drive.descartar(corpo.sessao, lerTamanho(corpo)),
 };
+
+function lerTamanho({ tamanho }) {
+  if (!Number.isSafeInteger(tamanho) || tamanho <= 0) throw new ErroApi(400, 'tamanho_invalido', 'Tamanho inválido.');
+  return tamanho;
+}
 
 export default {
   async fetch(request, env) {

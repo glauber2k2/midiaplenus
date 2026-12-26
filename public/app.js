@@ -1,7 +1,9 @@
 import { enviarArquivo, SessaoExpirada } from './envio.js';
+import { PESADO, proximos, repartir } from './fila.js';
+import { acompanhar, anotarCancelado, enviarPacote, limparCancelados } from './segundo-plano.js';
 import { ErroZip, listarZip } from './zip.js';
 
-const SIMULTANEOS = 2;
+const ADIANTADOS = 4; // próximos da fila com o envio já aberto
 const VALIDADE_SESSAO = 6 * 24 * 3600 * 1000; // o Google guarda por 7 dias
 const SEM_AVANCO = 60_000;
 const LIMITE = 6 * 1024 ** 3;
@@ -69,9 +71,11 @@ function enviarParte(sessao, blob, inicio, total, aoProgredir, sinal) {
 // Espera cada vez mais entre tentativas; sem internet, espera ela voltar.
 function esperar(falhas, sinal) {
   return new Promise((resolver) => {
-    const pronto = () => { clearTimeout(relogio); removeEventListener('online', pronto); resolver(); };
+    const pronto = () => { clearTimeout(relogio); removeEventListener('online', pronto); document.removeEventListener('visibilitychange', voltou); resolver(); };
+    const voltou = () => { if (document.visibilityState === 'visible') pronto(); }; // o iPhone pausa a página escondida
     const relogio = navigator.onLine ? setTimeout(pronto, Math.min(30, 2 ** falhas) * 1000) : undefined;
     addEventListener('online', pronto);
+    document.addEventListener('visibilitychange', voltou);
     sinal.addEventListener('abort', pronto, { once: true });
   });
 }
@@ -89,11 +93,14 @@ async function insistir(item, tarefa) {
 
 // ---------- fila ----------
 function processarFila() {
-  while (itens.filter((i) => ativo(i)).length < SIMULTANEOS) {
-    const proximo = itens.find((i) => i.estado === 'aguardando');
-    if (!proximo) break;
-    mudar(proximo, 'preparando');
-    enviar(proximo).finally(processarFila);
+  for (const item of proximos(itens)) {
+    mudar(item, 'preparando');
+    enviar(item).finally(processarFila);
+  }
+  for (const item of itens.filter((i) => i.estado === 'aguardando').slice(0, ADIANTADOS)) {
+    if (item.abertura || memoria.ler(item.marca)) continue;
+    item.abertura = abrirSessao(item.arquivo, item.lote);
+    item.abertura.catch(() => { /* na vez dele, tenta de novo */ });
   }
   atualizarResumo();
 }
@@ -116,7 +123,9 @@ async function enviar(item) {
     for (let rodada = 1; ; rodada += 1) {
       const salva = memoria.ler(item.marca);
       const retomar = Boolean(salva && Date.now() - salva.em < VALIDADE_SESSAO);
-      const sessao = retomar ? salva.sessao : await insistir(item, () => abrirSessao(arquivo, lote));
+      const adiantada = retomar ? salva.sessao : await item.abertura?.catch(() => null);
+      item.abertura = null;
+      const sessao = adiantada ?? await insistir(item, () => abrirSessao(arquivo, lote));
       sinal.throwIfAborted();
       if (!retomar) memoria.gravar(item.marca, { sessao, em: Date.now() });
       item.medida = null;
@@ -143,6 +152,113 @@ async function enviar(item) {
   }
 }
 
+// ---------- segundo plano: o navegador leva os vídeos, mesmo com a página fechada ----------
+const podeEntregar = 'serviceWorker' in navigator && 'BackgroundFetchManager' in window;
+const registro = podeEntregar
+  ? navigator.serviceWorker.register('sw.js', { type: 'module' }).then(() => navigator.serviceWorker.ready).catch(() => null) : null;
+const comNavegador = (i) => Boolean(i.pacote?.envio);
+const serve = (i) => podeEntregar && i.video && i.arquivo.size >= PESADO && !i.arquivo.abrir && !memoria.ler(i.marca);
+
+async function entregar(videos) {
+  const pacote = { videos, envio: null, id: null };
+  for (const item of videos) { item.pacote = pacote; mudar(item, 'preparando'); }
+  try {
+    await Promise.all(videos.map(async (item) => {
+      item.sessao = await abrirSessao(item.arquivo, item.lote);
+      if (item.estado !== 'cancelado') memoria.gravar(item.marca, { sessao: item.sessao, em: Date.now() });
+    }));
+    pacote.videos = videos.filter((i) => i.estado !== 'cancelado');
+    if (!pacote.videos.length) return;
+    const id = `plenus-${crypto.randomUUID()}`;
+    pacote.envio = await enviarPacote({
+      registro: await registro, id, titulo: `Enviando ${plural(pacote.videos.length, 'vídeo', 'vídeos')}`,
+      envios: pacote.videos,
+    });
+    pacote.id = id;
+    pacote.videos.forEach((item, ordem) => {
+      if (item.estado === 'cancelado') return descartar(item);
+      const { name: nome, size: tamanho } = item.arquivo;
+      memoria.gravar(item.marca, { sessao: item.sessao, em: Date.now(), plano: { id, ordem, nome, tamanho, tipo: item.lote.tipo, data: item.lote.data } });
+    });
+  } catch { // sem permissão, sem espaço no aparelho ou sem rede: a página envia do jeito normal
+    videos.forEach(devolver);
+    return processarFila();
+  }
+  await seguir(pacote);
+}
+
+// Mandar o navegador parar pode derrubá-lo. O vídeo sai da lista e, se chegar ao Drive, vai para a lixeira.
+function descartar(item, id = item.pacote.id) {
+  return anotarCancelado({ id, sessao: item.sessao, tamanho: item.arquivo.size, chave: chaveDoLink }).then(limpar).catch(() => { /* fica para a próxima visita */ });
+}
+async function limpar() { return limparCancelados({ ativos: await (await registro).backgroundFetch.getIds() }); }
+const outroAndando = (pacote) => itens.some((i) => i.pacote !== pacote && comNavegador(i) && i.enviados > 0);
+
+async function seguir(pacote) {
+  const fim = !pacote.envio ? 'terminou' : await acompanhar(pacote.envio, {
+    aoProgredir: (bytes) => repartir(bytes, pacote.videos.map((i) => i.arquivo.size)).forEach((parte, n) => progredir(pacote.videos[n], parte)),
+    conectado: () => navigator.onLine && !outroAndando(pacote),
+  });
+  pacote.envio = null;
+  await Promise.all(pacote.videos.map(async (item) => {
+    if (item.estado === 'cancelado') return;
+    if (fim === 'parado') { // recomeça em outro endereço, para não disputar com o navegador se ele acordar
+      await descartar(item);
+      memoria.apagar(item.marca);
+      return devolver(item);
+    }
+    // O navegador avisa que acabou; quem confirma que chegou é o Drive.
+    const { completo } = await insistir(item, () => api('/api/envios/situacao', { sessao: item.sessao, tamanho: item.arquivo.size }))
+      .catch(() => ({ completo: false }));
+    if (completo) {
+      item.pacote = null;
+      memoria.apagar(item.marca);
+      return mudar(item, 'enviado');
+    }
+    devolver(item);
+    if (fim === 'cancelado' && !item.arquivo.semConteudo) mudar(item, 'erro', 'Envio cancelado pela notificação. Toque em “Tentar de novo” para continuar.');
+  }));
+  processarFila();
+}
+
+// O vídeo volta para a página, que continua de onde o navegador parou.
+function devolver(item) {
+  item.pacote = null;
+  item.medida = null;
+  const salva = memoria.ler(item.marca);
+  if (salva?.plano) memoria.gravar(item.marca, { sessao: salva.sessao, em: salva.em });
+  if (!item.arquivo.semConteudo) return mudar(item, 'aguardando');
+  item.recusado = true; // sem o arquivo em mãos, só escolhendo de novo
+  mudar(item, 'erro', 'O envio parou com a página fechada. Escolha este vídeo de novo para continuar de onde parou.');
+}
+
+// Ao abrir a página, mostra o que o navegador levou enquanto ela estava fechada.
+async function recuperar() {
+  let marcas = [];
+  try { marcas = Object.keys(localStorage).filter((m) => m.startsWith('envio|')); } catch { /* sem memória, nada a mostrar */ }
+  const pacotes = new Map();
+  for (const marca of marcas) {
+    const salva = memoria.ler(marca);
+    if (!salva || Date.now() - salva.em >= VALIDADE_SESSAO) { memoria.apagar(marca); continue; }
+    if (!salva.plano || itens.some((i) => i.marca === marca)) continue;
+    const { id } = salva.plano;
+    pacotes.set(id, [...(pacotes.get(id) ?? []), { marca, ...salva }]);
+  }
+  for (const [id, salvas] of pacotes) {
+    const envio = await registro?.then((r) => r?.backgroundFetch.get(id)).catch(() => null);
+    const pacote = { envio, id };
+    pacote.videos = salvas.sort((a, b) => a.plano.ordem - b.plano.ordem).map(({ marca, sessao, plano }) => {
+      const item = criarItem({ name: plano.nome, size: plano.tamanho, type: '', semConteudo: true }, { tipo: plano.tipo, data: plano.data, pasta: null }, marca);
+      Object.assign(item, { sessao, pacote });
+      mudar(item, 'preparando');
+      return item;
+    });
+    seguir(pacote);
+  }
+  if (pacotes.size) { arrumarLista(); desenharMes(); }
+  if (podeEntregar) limpar().catch(() => { /* fica para a próxima visita */ });
+}
+
 async function abrirSessao(arquivo, lote) {
   lote.pasta ??= api('/api/pastas', { tipo: lote.tipo, data: lote.data });
   const { pastaId } = await lote.pasta.catch((erro) => { lote.pasta = null; throw erro; });
@@ -158,9 +274,9 @@ const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 function progredir(item, bytes) {
   const agora = Date.now();
-  item.medida ??= { bytes, em: agora };
+  if (!bytes || !item.medida) item.medida = { bytes, em: agora }; // a espera antes do primeiro byte não conta
   const segundos = (agora - item.medida.em) / 1000;
-  item.velocidade = segundos > 4 ? Math.max(0, bytes - item.medida.bytes) / segundos : 0;
+  item.velocidade = segundos > 4 && bytes < item.arquivo.size ? Math.max(0, bytes - item.medida.bytes) / segundos : 0;
   item.enviados = bytes;
   mudar(item, 'enviando');
 }
@@ -218,8 +334,9 @@ function atualizarResumo() {
     : erros ? (enviados ? `${enviados} de ${itens.length} enviados` : 'Nada foi enviado')
       : plural(enviados, 'envio concluído', 'envios concluídos');
   const andamento = `${Math.floor(100 * fracao)}% de ${tamanhoLegivel(bytes)}`;
-  const curto = restam.length ? andamento + (falta ? `, ${falta}` : '') : erros ? problemas : partes;
-  const longo = restam.length ? `${andamento}${falta ? `, ${falta}` : ''}. Mantenha esta tela aberta até terminar.`
+  const soNavegador = restam.every(comNavegador);
+  const curto = restam.length ? andamento + (soNavegador ? ', já pode fechar' : falta ? `, ${falta}` : '') : erros ? problemas : partes;
+  const longo = restam.length ? `${andamento}${falta ? `, ${falta}` : ''}. ${soNavegador ? 'Pode fechar a página: o envio continua em segundo plano.' : 'Mantenha esta tela aberta até terminar.'}`
     : erros ? `${problemas}. Veja abaixo o que não foi enviado.` : 'Já pode fechar a página.';
 
   document.body.classList.toggle('com-envios', itens.length > 0);
@@ -245,7 +362,7 @@ function atualizarResumo() {
   const total = tamanhoLegivel(bytes);
   definir($('resumo'), { Tipo: tipos, Culto: datas, Arquivos: partes || 'Nenhum', Tamanho: total, 'Pasta no Drive': pastas.length > 1 ? `${pastas.length} pastas` : pastas[0] });
   definir($('numeros'), { 'Concluídos': `${enviados} de ${itens.length}`, Arquivos: partes || 'Nenhum', Tamanho: total, Culto: datas });
-  manterTelaAcesa(restam.length > 0);
+  manterTelaAcesa(!soNavegador);
 }
 
 function definir(dl, valores) {
@@ -321,16 +438,10 @@ function incluir(arquivos, lote, problema = '') {
   const novos = [];
   for (const arquivo of arquivos) {
     const marca = `envio|${arquivo.name}|${arquivo.size}|${arquivo.lastModified}|${lote.tipo}|${lote.data}`;
-    if (itens.some((i) => i.marca === marca)) { repetidos += 1; continue; }
-    const el = $('modelo').content.firstElementChild.cloneNode(true);
-    const video = arquivo.type.startsWith('video/') || VIDEO.test(arquivo.name);
-    const item = { arquivo, lote, marca, el, video, controle: new AbortController() };
-    el.classList.add(lote.tipo);
-    el.classList.toggle('video', video);
-    el.querySelector('.nome').textContent = arquivo.name;
-    el.querySelector('.repetir').onclick = () => repetir(item);
-    el.querySelector('.cancelar').onclick = () => cancelar(item);
-    itens.push(item);
+    const igual = itens.find((i) => i.marca === marca);
+    if (igual?.arquivo.semConteudo && igual.estado === 'erro') tirar(igual); // escolhido de novo para continuar
+    else if (igual) { repetidos += 1; continue; }
+    const item = criarItem(arquivo, lote, marca);
     const aceito = /^(image|video)\//.test(arquivo.type) || VIDEO.test(arquivo.name) || FOTO.test(arquivo.name);
     const recusa = problema || (ehZip(arquivo) ? 'Para enviar um zip, escolha o tipo Fotos.' : !aceito ? 'Só dá para enviar fotos e vídeos.' : arquivo.size > LIMITE ? 'Este arquivo passa do limite de 6 GB.' : arquivo.size === 0 ? 'Este arquivo está vazio.' : '');
     item.recusado = Boolean(recusa);
@@ -343,7 +454,27 @@ function incluir(arquivos, lote, problema = '') {
   lancar(novos);
   arrumarLista();
   desenharMes();
+  const paraEntregar = novos.filter(serve);
+  if (paraEntregar.length) entregar(paraEntregar);
   processarFila();
+}
+
+function criarItem(arquivo, lote, marca) {
+  const el = $('modelo').content.firstElementChild.cloneNode(true);
+  const video = arquivo.type.startsWith('video/') || VIDEO.test(arquivo.name);
+  const item = { arquivo, lote, marca, el, video, controle: new AbortController() };
+  el.classList.add(lote.tipo);
+  el.classList.toggle('video', video);
+  el.querySelector('.nome').textContent = arquivo.name;
+  el.querySelector('.repetir').onclick = () => repetir(item);
+  el.querySelector('.cancelar').onclick = () => cancelar(item);
+  itens.push(item);
+  return item;
+}
+
+function tirar(item) {
+  itens.splice(itens.indexOf(item), 1);
+  item.el.remove();
 }
 
 function repetir(item) { mudar(item, 'aguardando'); processarFila(); }
@@ -352,8 +483,8 @@ function cancelar(item) {
   item.estado = 'cancelado';
   item.controle.abort();
   memoria.apagar(item.marca);
-  itens.splice(itens.indexOf(item), 1);
-  item.el.remove();
+  if (item.pacote?.id) descartar(item); // os outros vídeos do pacote continuam
+  tirar(item);
   if (!itens.length) abrirPainel(false);
   arrumarLista();
   desenharMes();
@@ -420,7 +551,7 @@ async function manterTelaAcesa(quer) {
   } catch { trava = null; }
 }
 document.addEventListener('visibilitychange', () => manterTelaAcesa(querTelaAcesa));
-addEventListener('beforeunload', (e) => { if (itens.some(pendente)) e.preventDefault(); });
+addEventListener('beforeunload', (e) => { if (itens.some((i) => pendente(i) && !comNavegador(i))) e.preventDefault(); });
 
 // ---------- escolhas: tipo e data ----------
 const escolha = { tipo: null, data: hoje(), ano: 0, mes: 0 };
@@ -635,4 +766,4 @@ addEventListener('drop', (e) => {
 });
 
 if (!chaveDoLink) bloquear();
-else api('/api/acesso').then(() => memoria.gravar('chave', chaveDoLink)).catch(() => { /* 401 já bloqueia; queda de rede não */ });
+else api('/api/acesso').then(() => { memoria.gravar('chave', chaveDoLink); return recuperar(); }).catch(() => { /* 401 já bloqueia; queda de rede não */ });

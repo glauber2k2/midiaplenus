@@ -24,6 +24,12 @@ Aprovado em 26/12/2026.
 - Ao reabrir a página, os pacotes em andamento ou terminados aparecem na lista.
 - Quem confirma que o arquivo chegou é sempre o Drive, nunca o aviso do navegador.
 
+## Cancelar em segundo plano
+- Mandar o navegador parar (`abort`) um envio em andamento derruba o Edge e o Brave 159, mesmo fora desta página. Por isso a página nunca faz isso.
+- Encerrar a sessão no Google (`DELETE`) não basta: o arquivo é criado mesmo assim.
+- O que funciona: o vídeo sai da lista na hora, o navegador termina de mandar e o servidor põe o arquivo na lixeira. O `sw.js` cuida disso com a página fechada.
+- Custo: o vídeo cancelado ainda gasta internet até terminar.
+
 ## Limites
 - iPhone e Firefox: a página precisa ficar aberta; ao voltar para ela, retoma na hora.
 - Zip e arquivos menores que 32 MB: a página precisa ficar aberta.
