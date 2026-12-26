@@ -81,17 +81,18 @@ button:disabled { cursor: default; }
   border-radius: 17px; text-align: center; transition: color .3s;
 }
 .tipo > span { min-width: 0; }
-.tipo b { display: block; font-weight: 700; line-height: 1.25; font-size: clamp(.8125rem, 3.6vw, 1.0625rem); }
+.tipo b { display: block; font-weight: 700; line-height: 1.25; font-size: clamp(.75rem, 3.35vw, 1.0625rem); }
 .tipo small { display: none; color: var(--suave); transition: color .3s; }
 .tipo[aria-pressed=true], .tipo[aria-pressed=true] small { color: #fff; }
-.glifo { flex: none; border: 1.75px solid var(--suave); border-radius: 5px; transition: transform .5s var(--mola), background .3s, border-color .3s; }
+.glifo { flex: none; border: 1.75px solid var(--suave); border-radius: 5px; transition: transform .5s var(--mola), background .3s, border-color .3s, box-shadow .3s; }
 .tipo:hover .glifo { transform: translateY(-3px); border-color: var(--verde); }
 .tipo:active .glifo { transform: scale(.88); }
-.tipo[aria-pressed=true] .glifo { background: var(--luz); border-color: var(--luz); border-style: solid; transform: none; }
+.tipo[aria-pressed=true] .glifo { background: var(--luz); border-color: var(--luz); transform: none; }
 [data-tipo=story] .glifo { width: 24px; height: 42px; }
 [data-tipo=captacao] .glifo { width: 56px; height: 32px; }
 [data-tipo=conteudo] .glifo { width: 32px; height: 40px; }
-[data-tipo=outro] .glifo { width: 36px; height: 36px; border-style: dashed; }
+[data-tipo=fotos] .glifo { width: 34px; height: 34px; margin: 6px 6px 0 0; box-shadow: 4px -4px 0 -1.75px #fff, 4px -4px 0 0 var(--suave); }
+[data-tipo=fotos][aria-pressed=true] .glifo { box-shadow: 4px -4px 0 -1.75px var(--verde), 4px -4px 0 0 var(--luz); }
 #aviso {
   position: absolute; z-index: 5; top: calc(100% + 6px); left: 50%; width: max-content; max-width: 100%; transform: translateX(-50%);
   padding: 10px 18px; border-radius: 22px; background: #fff; color: var(--erro); font-weight: 600; font-size: .9375rem; text-align: center;
@@ -166,7 +167,7 @@ button:disabled { cursor: default; }
 .quadro.story { --l: 189px; --a: 336px; }
 .quadro.captacao { --l: 304px; --a: 171px; }
 .quadro.conteudo { --l: 256px; --a: 320px; }
-.quadro.outro { --l: 288px; --a: 288px; border-radius: 44px; }
+.quadro.fotos { --l: 288px; --a: 288px; }
 .quadro.vazio { --l: 300px; --a: 220px; }
 .quadro.soltar { background: var(--luz); color: var(--marinho); }
 #seta-envio { flex: none; color: var(--laranja); transition: transform .45s var(--mola); }
@@ -201,7 +202,7 @@ button:disabled { cursor: default; }
 .voo.story { width: 52px; height: 92px; }
 .voo.captacao { width: 92px; height: 52px; }
 .voo.conteudo { width: 70px; height: 88px; }
-.voo.outro { width: 80px; height: 80px; }
+.voo.fotos { width: 80px; height: 80px; }
 #bloqueio { margin-top: 24px; padding: 32px 28px; }
 #bloqueio h2 { font-size: 1.375rem; font-weight: 700; letter-spacing: -.02em; }
 #bloqueio p { margin-top: 6px; color: var(--suave); }
@@ -256,7 +257,7 @@ dd { font-weight: 600; overflow-wrap: anywhere; }
 .story .miniatura i { width: 26px; height: 46px; }
 .captacao .miniatura i { width: 46px; height: 26px; }
 .conteudo .miniatura i { width: 35px; height: 44px; }
-.outro .miniatura i { width: 40px; height: 40px; }
+.fotos .miniatura i { width: 40px; height: 40px; }
 .nome { display: block; font-weight: 600; font-size: .9375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .info, .alerta { display: block; font-size: .8125rem; color: var(--suave); font-variant-numeric: tabular-nums; }
 .erro .info, .erro .alerta { color: var(--erro); }
@@ -326,6 +327,7 @@ dialog::backdrop { background: rgba(0, 33, 48, .55); }
   .quadro.story { --l: 207px; --a: 368px; } .quadro.captacao { --l: 400px; --a: 225px; } .quadro.vazio { --l: 380px; --a: 260px; }
 }
 @media (max-width: 359px) {
+  .tipo b { font-size: .875rem; }
   #tipos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .trilho-tipo { display: none; }
   .tipo[aria-pressed=true] { background: var(--verde); }
@@ -357,7 +359,7 @@ dialog::backdrop { background: rgba(0, 33, 48, .55); }
   .texto { padding: 40px 48px 44px; }
 }
 @media (min-width: 700px) and (max-width: 999px) { .tipo { gap: 12px; padding: 14px 12px; } .tipo small { font-size: .8125rem; } }
-@media (min-width: 700px) and (max-width: 780px) { .tipo .glifo { zoom: .82; } }
+@media (min-width: 700px) and (max-width: 860px) { .tipo { flex-direction: column; justify-content: flex-end; min-height: 124px; padding: 16px 8px; text-align: center; } }
 
 /* Notebook e desktop: a página inteira cabe na altura da tela, e os espaços acompanham essa altura. */
 @media (min-width: 1000px) {
@@ -394,7 +396,7 @@ dialog::backdrop { background: rgba(0, 33, 48, .55); }
   .inicio .quadro.story { --razao: .5625; --teto: 460px; min-width: 148px; }
   .inicio .quadro.captacao { --razao: 1.7778; --teto: 349px; }
   .inicio .quadro.conteudo { --razao: .8; --teto: 430px; }
-  .inicio .quadro.outro { --razao: 1; --teto: 370px; }
+  .inicio .quadro.fotos { --razao: 1; --teto: 370px; }
 }
 @container palco (max-height: 330px) { .story #apoio { display: none; } .quadro { gap: 10px; } }
 /* Com altura de sobra, a data volta para cima do mês. */

@@ -1,9 +1,9 @@
 // Nome da pasta de cada tipo no Drive.
 export const TIPOS = {
   story: 'Stories',
-  captacao: 'Captação Horizontal',
-  conteudo: 'Conteúdo',
-  outro: 'Outro',
+  captacao: 'Horizontal', // a chave continua a antiga para achar as pastas que já existem
+  fotos: 'Fotos',
+  conteudo: 'Conteúdos',
 };
 
 export const TAMANHO_MAXIMO = 6 * 1024 ** 3;

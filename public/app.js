@@ -1,15 +1,18 @@
 import { enviarArquivo, SessaoExpirada } from './envio.js';
+import { ErroZip, listarZip } from './zip.js';
 
 const SIMULTANEOS = 2;
 const VALIDADE_SESSAO = 6 * 24 * 3600 * 1000; // o Google guarda por 7 dias
 const SEM_AVANCO = 60_000;
 const LIMITE = 6 * 1024 ** 3;
-const NOMES = { story: 'Story', captacao: 'Captação', conteudo: 'Conteúdo', outro: 'Outro' };
-const PASTAS = { story: 'Stories', captacao: 'Captação Horizontal', conteudo: 'Conteúdo', outro: 'Outro' }; // iguais às de src/regras.js
+const NOMES = { story: 'Story', captacao: 'Horizontal', fotos: 'Fotos', conteudo: 'Conteúdos' }; // na ordem dos botões
+const PASTAS = { story: 'Stories', captacao: 'Horizontal', fotos: 'Fotos', conteudo: 'Conteúdos' }; // iguais às de src/regras.js
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEMANA = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 const VIDEO = /\.(mp4|m4v|mov|webm|mkv|avi|3gp|m2?ts|mxf)$/i;
 const FOTO = /\.(jpe?g|png|webp|gif|hei[cf]|avif|tiff?|dng|cr[23]|nef|arw|raf)$/i;
+const ehZip = (arquivo) => /\.zip$/i.test(arquivo.name) || /^application\/(x-)?zip/.test(arquivo.type);
+const SOBRA = /(^|\/)(__MACOSX\/|\.|thumbs\.db$|desktop\.ini$)/i; // arquivos ocultos que o sistema põe no zip
 const iPhone = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 const $ = (id) => document.getElementById(id);
@@ -97,9 +100,19 @@ function processarFila() {
 
 async function enviar(item) {
   item.controle = new AbortController();
-  const { arquivo, lote } = item;
+  const { lote } = item;
   const sinal = item.controle.signal;
   try {
+    let { arquivo } = item;
+    if (arquivo.abrir) { // veio de um zip: sai de lá só agora, para não ocupar a memória com todas juntas
+      const conteudo = await arquivo.abrir().catch((erro) => {
+        throw Object.assign(new Error(erro instanceof ErroZip ? erro.message : 'Não deu para abrir este arquivo do zip. Escolha o zip de novo.'), { amigavel: true });
+      });
+      sinal.throwIfAborted();
+      arquivo = new File([conteudo], arquivo.name, { lastModified: arquivo.lastModified });
+      if (!item.visto) descrever(item, arquivo);
+      item.visto = true;
+    }
     for (let rodada = 1; ; rodada += 1) {
       const salva = memoria.ler(item.marca);
       const retomar = Boolean(salva && Date.now() - salva.em < VALIDADE_SESSAO);
@@ -283,6 +296,27 @@ function adicionar(arquivos) {
   }
   avisar('');
   const lote = { tipo: escolha.tipo, data: escolha.data, pasta: null };
+  const zips = lote.tipo === 'fotos' ? arquivos.filter(ehZip) : [];
+  incluir(arquivos.filter((a) => !zips.includes(a)), lote);
+  for (const zip of zips) incluirZip(zip, lote);
+}
+
+// As fotos e os vídeos do zip entram na lista como se tivessem sido escolhidos soltos.
+async function incluirZip(zip, lote) {
+  try {
+    const dentro = (await listarZip(zip)).filter((e) => !SOBRA.test(e.caminho));
+    const servem = dentro.filter((e) => VIDEO.test(e.name) || FOTO.test(e.name));
+    if (!servem.length) throw new ErroZip('Este zip não tem fotos nem vídeos.');
+    incluir(servem, lote);
+    const fora = dentro.length - servem.length;
+    if (fora) avisar(`${plural(fora, 'arquivo do zip não é foto nem vídeo e ficou', 'arquivos do zip não são fotos nem vídeos e ficaram')} de fora.`);
+  } catch (erro) {
+    incluir([zip], lote, erro instanceof ErroZip ? erro.message : 'Não deu para abrir este zip. Escolha de novo.');
+  }
+}
+
+function incluir(arquivos, lote, problema = '') {
+  if (!arquivos.length) return;
   let repetidos = 0;
   const novos = [];
   for (const arquivo of arquivos) {
@@ -298,12 +332,12 @@ function adicionar(arquivos) {
     el.querySelector('.cancelar').onclick = () => cancelar(item);
     itens.push(item);
     const aceito = /^(image|video)\//.test(arquivo.type) || VIDEO.test(arquivo.name) || FOTO.test(arquivo.name);
-    const recusa = !aceito ? 'Só dá para enviar fotos e vídeos.' : arquivo.size > LIMITE ? 'Este arquivo passa do limite de 6 GB.' : arquivo.size === 0 ? 'Este arquivo está vazio.' : '';
+    const recusa = problema || (ehZip(arquivo) ? 'Para enviar um zip, escolha o tipo Fotos.' : !aceito ? 'Só dá para enviar fotos e vídeos.' : arquivo.size > LIMITE ? 'Este arquivo passa do limite de 6 GB.' : arquivo.size === 0 ? 'Este arquivo está vazio.' : '');
     item.recusado = Boolean(recusa);
     mudar(item, recusa ? 'erro' : 'aguardando', recusa || undefined);
     if (recusa) continue;
     novos.push(item);
-    if (video) descreverVideo(item); else mostrarFoto(item);
+    if (!arquivo.abrir) descrever(item, arquivo);
   }
   if (repetidos) avisar(repetidos === 1 ? 'Um arquivo já estava na lista.' : `${repetidos} arquivos já estavam na lista.`);
   lancar(novos);
@@ -326,16 +360,18 @@ function cancelar(item) {
   processarFila();
 }
 
+function descrever(item, arquivo) { if (item.video) descreverVideo(item, arquivo); else mostrarFoto(item, arquivo); }
+
 // Uma miniatura pequena por vez: abrir muitas fotos inteiras juntas travaria celulares simples.
 let filaDeFotos = Promise.resolve();
-function mostrarFoto(item) {
-  if (!item.arquivo.type.startsWith('image/') || !window.createImageBitmap) return;
+function mostrarFoto(item, arquivo) {
+  if (!window.createImageBitmap) return;
   filaDeFotos = filaDeFotos.then(async () => {
     if (item.estado === 'cancelado') return;
-    const foto = await createImageBitmap(item.arquivo, { resizeWidth: 120, resizeQuality: 'medium' });
+    const foto = await createImageBitmap(arquivo, { resizeWidth: 120, resizeQuality: 'medium' });
     const moldura = item.el.querySelector('.miniatura i');
     const tela = document.createElement('canvas');
-    const [l, a] = { story: [52, 92], captacao: [92, 52], conteudo: [70, 88], outro: [80, 80] }[item.lote.tipo];
+    const [l, a] = { story: [52, 92], captacao: [92, 52], conteudo: [70, 88], fotos: [80, 80] }[item.lote.tipo];
     tela.width = l; tela.height = a;
     const escala = Math.max(l / foto.width, a / foto.height);
     tela.getContext('2d').drawImage(foto, (l - foto.width * escala) / 2, (a - foto.height * escala) / 2, foto.width * escala, foto.height * escala);
@@ -345,9 +381,9 @@ function mostrarFoto(item) {
 }
 
 // Mostra a resolução para o voluntário perceber se o celular reduziu o vídeo.
-function descreverVideo(item) {
+function descreverVideo(item, arquivo) {
   const video = document.createElement('video');
-  const url = URL.createObjectURL(item.arquivo);
+  const url = URL.createObjectURL(arquivo);
   const fim = () => { clearTimeout(relogio); video.removeAttribute('src'); URL.revokeObjectURL(url); };
   const relogio = setTimeout(fim, 15_000);
   video.preload = 'metadata';
@@ -394,6 +430,7 @@ function escolherTipo(tipo) {
   for (const botao of document.querySelectorAll('.tipo')) botao.setAttribute('aria-pressed', String(botao.dataset.tipo === tipo));
   $('tipos').style.setProperty('--tipo', Object.keys(NOMES).indexOf(tipo));
   $('tipos').classList.add('escolhido');
+  $('arquivos').accept = `image/*,video/*${tipo === 'fotos' ? ',.zip,application/zip' : ''}`;
   mover(digitais[0], [{ scale: 1 }, { scale: 1.05, offset: 0.35 }, { scale: 1 }], 900);
   avisar('');
   desenharQuadro();
@@ -404,7 +441,7 @@ function escolherTipo(tipo) {
 
 function desenharQuadro(soltando = false) {
   $('escolher').className = `quadro ${escolha.tipo ?? 'vazio'}${soltando ? ' soltar' : ''}`;
-  escrever($('chamada'), soltando ? 'Solte para enviar' : escolha.tipo ? 'Escolher arquivos' : 'Escolha o tipo primeiro');
+  escrever($('chamada'), soltando ? 'Solte para enviar' : escolha.tipo === 'fotos' ? 'Escolher fotos ou zip' : escolha.tipo ? 'Escolher arquivos' : 'Escolha o tipo primeiro');
   area.classList.toggle('solta', soltando);
   escrever($('apoio'), soltando ? 'o envio começa sozinho' : escolha.tipo ? 'ou arraste para cá' : 'ou arraste os arquivos para cá');
   const pasta = escolha.tipo ? caminho(escolha) : 'a pasta do tipo escolhido';

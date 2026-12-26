@@ -1,7 +1,7 @@
 # Como enviar fotos e vídeos
 
 1. Abra o link da equipe de mídia. Não precisa de login.
-2. Toque no tipo: **Story**, **Captação**, **Conteúdo** ou **Outro**.
+2. Toque no tipo: **Story**, **Horizontal**, **Fotos** ou **Conteúdos**. Em **Fotos**, pode mandar um zip: as fotos e os vídeos dele chegam soltos na pasta.
 3. Confira a **data do culto** em que você gravou.
 4. Toque em **Escolher arquivos**. O envio começa sozinho.
 5. Espere o resumo no canto mostrar que os envios foram **concluídos** antes de fechar.

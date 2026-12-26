@@ -50,7 +50,7 @@ test('cria Upload Plenus / ano / tipo / data e depois reaproveita', async () => 
   const porId = drive.estado.arquivos;
   const data = porId.get(a.json.pastaId), tipo = porId.get(data.parents[0]);
   const ano = porId.get(tipo.parents[0]), raiz = porId.get(ano.parents[0]);
-  assert.deepEqual([raiz.name, ano.name, tipo.name, data.name], ['Upload Plenus', '2026', 'Captação Horizontal', '2026-12-20']);
+  assert.deepEqual([raiz.name, ano.name, tipo.name, data.name], ['Upload Plenus', '2026', 'Horizontal', '2026-12-20']);
   assert.equal(drive.ativos().length, 4);
 });
 

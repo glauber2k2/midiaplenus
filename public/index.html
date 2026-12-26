@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="estilo.css">
   <link rel="modulepreload" href="envio.js">
+  <link rel="modulepreload" href="zip.js">
   <script type="module" src="app.js"></script>
 </head>
 <body class="inicio">
@@ -38,9 +39,9 @@
       <section id="tipos" aria-labelledby="pergunta">
         <i class="trilho-tipo" aria-hidden="true"></i>
         <button type="button" class="tipo" data-tipo="story" aria-pressed="false"><i class="glifo"></i><span><b>Story</b><small>Vertical, 9:16</small></span></button>
-        <button type="button" class="tipo" data-tipo="captacao" aria-pressed="false"><i class="glifo"></i><span><b>Captação</b><small>Horizontal, 16:9</small></span></button>
-        <button type="button" class="tipo" data-tipo="conteudo" aria-pressed="false"><i class="glifo"></i><span><b>Conteúdo</b><small>Feed, 4:5</small></span></button>
-        <button type="button" class="tipo" data-tipo="outro" aria-pressed="false"><i class="glifo"></i><span><b>Outro</b><small>Qualquer formato</small></span></button>
+        <button type="button" class="tipo" data-tipo="captacao" aria-pressed="false"><i class="glifo"></i><span><b>Horizontal</b><small>Vídeo, 16:9</small></span></button>
+        <button type="button" class="tipo" data-tipo="fotos" aria-pressed="false"><i class="glifo"></i><span><b>Fotos</b><small>Soltas ou em zip</small></span></button>
+        <button type="button" class="tipo" data-tipo="conteudo" aria-pressed="false"><i class="glifo"></i><span><b>Conteúdos</b><small>Feed, 4:5</small></span></button>
         <p id="aviso" role="alert"></p>
       </section>
 
@@ -164,9 +165,10 @@
       <button type="button" class="redondo" data-fechar aria-label="Fechar"><svg width="18" height="18" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg></button>
     </div>
     <ol>
-      <li>Toque no tipo: Story, Captação, Conteúdo ou Outro.</li>
+      <li>Toque no tipo: Story, Horizontal, Fotos ou Conteúdos.</li>
       <li>Confira a data do culto em que você gravou.</li>
       <li>Escolha as fotos e os vídeos. O envio começa sozinho.</li>
+      <li>Em Fotos, pode mandar um zip: as fotos e os vídeos dele chegam soltos na pasta.</li>
       <li>Espere os envios ficarem concluídos antes de fechar.</li>
     </ol>
     <p>Prefira o Wi-Fi: um vídeo 4K de 5 minutos pode passar de 2 GB. Se a internet cair, o envio continua quando ela voltar.</p>

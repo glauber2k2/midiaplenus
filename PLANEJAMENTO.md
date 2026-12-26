@@ -60,11 +60,11 @@ Uma tela só, sem login e sem código:
 │                                │
 │  O que você vai enviar?        │
 │  ┌────────────┐ ┌────────────┐ │
-│  │  ● Story   │ │ ○ Captação │ │
+│  │  ● Story   │ │ ○ Horizont.│ │
 │  │            │ │ horizontal │ │
 │  └────────────┘ └────────────┘ │
 │  ┌────────────┐ ┌────────────┐ │
-│  │ ○ Conteúdo │ │  ○ Outro   │ │
+│  │  ○ Fotos   │ │○ Conteúdos │ │
 │  └────────────┘ └────────────┘ │
 │                                │
 │  Data do culto  [27/12/2026 ▾] │
@@ -98,10 +98,10 @@ Upload Plenus/
     │   └── 2026-12-27/
     │       ├── IMG_0412.jpg
     │       └── louvor.mov
-    ├── Captação Horizontal/
+    ├── Horizontal/
     │   └── 2026-12-27/
-    ├── Conteúdo/
-    └── Outro/
+    ├── Fotos/
+    └── Conteúdos/
 ```
 
 A data começa pelo ano para as pastas ficarem em ordem no Drive.
