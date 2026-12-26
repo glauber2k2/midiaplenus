@@ -8,7 +8,9 @@
     "simular": "node scripts/simular.mjs",
     "autorizar": "node scripts/autorizar.mjs",
     "link": "node scripts/link.mjs",
-    "publicar": "wrangler deploy --secrets-file .dev.vars"
+    "publicar": "npm run publicar:pages && npm run publicar:antigo",
+    "publicar:pages": "wrangler pages secret bulk .dev.vars --project-name midiaplenus && wrangler pages deploy public --project-name midiaplenus --branch main --commit-dirty=true",
+    "publicar:antigo": "wrangler deploy --secrets-file .dev.vars"
   },
   "devDependencies": {
     "wrangler": "^4.177.0"

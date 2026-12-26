@@ -118,7 +118,7 @@ Corrija qualquer uma que não combine com a equipe.
 | Tipos de arquivo | Só fotos e vídeos | Evita uso indevido |
 | Tamanho máximo | 6 GB por arquivo | Cobre 5 minutos em 4K com folga |
 | Vídeo com mais de 5 min | Avisa, mas não bloqueia | Não perder um registro importante |
-| Endereço | Gratuito, terminado em `.workers.dev` | Um domínio próprio pode ser ligado depois |
+| Endereço | Gratuito: `midiaplenus.pages.dev` | Um domínio próprio pode ser ligado depois |
 
 ## 6. Custo
 

@@ -1,6 +1,7 @@
 import test, { beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
+import { onRequest } from '../functions/api/[[rota]].js';
 import { iniciarDriveFalso } from './drive-falso.js';
 
 const CHAVE = 'chave-do-link-de-teste-123';
@@ -153,4 +154,10 @@ test('autorização vencida gera aviso claro', async () => {
 test('rota desconhecida e método errado', async () => {
   assert.equal((await chamar('/api/nada')).status, 404);
   assert.equal((await chamar('/api/pastas')).status, 404);
+});
+
+test('o endereço do Pages usa o mesmo servidor, com a mesma chave', async () => {
+  const pedir = (chave) => onRequest({ env, request: new Request('https://midiaplenus.exemplo/api/acesso', { headers: { 'x-chave': chave } }) });
+  assert.equal((await pedir(CHAVE)).status, 204);
+  assert.equal((await pedir('errada')).status, 401);
 });

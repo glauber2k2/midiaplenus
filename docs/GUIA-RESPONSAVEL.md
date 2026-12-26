@@ -9,7 +9,7 @@ Entre em [console.cloud.google.com](https://console.cloud.google.com) **com a co
 1. Crie um projeto chamado `Upload Plenus`.
 2. Em **APIs e serviços → Biblioteca**, procure **Google Drive API** e clique em **Ativar**.
 3. Em **Google Auth Platform**, clique em **Começar**. Nome do app: `Upload Plenus`. Público: **Externo**. E-mail: o da mídia.
-4. O botão **Publicar app**, em **Público-alvo**, só libera depois que a página estiver no ar. Em **Branding**, preencha a página inicial (`https://upload-plenus.devglaubermonteiro.workers.dev/sobre`) e a política de privacidade (`https://upload-plenus.devglaubermonteiro.workers.dev/privacidade`), e então publique. Sem isso, a ligação vence em 7 dias.
+4. O botão **Publicar app**, em **Público-alvo**, só libera depois que a página estiver no ar. Em **Branding**, preencha a página inicial (`https://midiaplenus.pages.dev/sobre`) e a política de privacidade (`https://midiaplenus.pages.dev/privacidade`), e então publique. Sem isso, a ligação vence em 7 dias.
 5. Em **Clientes → Criar cliente**, escolha **App para computador** e baixe o arquivo JSON.
 6. Coloque o arquivo (`client_secret_….json`) dentro da pasta `Upload_Plenus`.
 
@@ -29,12 +29,12 @@ O navegador abre. Entre com a conta da mídia, autorize e confira o e-mail mostr
 npm run publicar
 ```
 
-A página fica em `https://upload-plenus.devglaubermonteiro.workers.dev`, na conta Cloudflare `devglaubermonteiro@gmail.com`. O login dela fica em um perfil separado, só para esta pasta. Se pedir para entrar de novo: `npx wrangler auth create upload-plenus`.
+A página fica em `https://midiaplenus.pages.dev`. O endereço antigo, `https://upload-plenus.devglaubermonteiro.workers.dev`, continua funcionando, e o comando acima atualiza os dois. Ambos ficam na conta Cloudflare `devglaubermonteiro@gmail.com`. O login dela fica em um perfil separado, só para esta pasta. Se pedir para entrar de novo: `npx wrangler auth create upload-plenus --scopes account:read user:read workers:write workers_scripts:write pages:write`.
 
 ## 4. Pegar o link da equipe
 
 ```powershell
-npm run link https://upload-plenus.devglaubermonteiro.workers.dev
+npm run link https://midiaplenus.pages.dev
 ```
 
 Mande no WhatsApp o link **inteiro**, inclusive a parte depois do `#`. Sem ela, a página não aceita envios.
@@ -44,7 +44,7 @@ Mande no WhatsApp o link **inteiro**, inclusive a parte depois do `#`. Sem ela, 
 **O link vazou.** Gere outro, publique e mande o novo para a equipe:
 
 ```powershell
-npm run link https://upload-plenus.devglaubermonteiro.workers.dev novo
+npm run link https://midiaplenus.pages.dev novo
 ```
 
 ```powershell
