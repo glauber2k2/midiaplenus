@@ -14,6 +14,8 @@ const iPhone = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform ==
 
 const $ = (id) => document.getElementById(id);
 const itens = [];
+const area = document.querySelector('.arquivos');
+const digitais = [area.querySelector('.digital')];
 
 // ---------- memória do aparelho (pode estar bloqueada em aba anônima) ----------
 const memoria = {
@@ -215,6 +217,7 @@ function atualizarResumo() {
   escrever(document.querySelector('#geral .subtitulo'), longo);
   $('arco-geral').setAttribute('stroke-dasharray', `${(100 * fracao).toFixed(1)} 200`);
   $('barra-geral').value = fracao;
+  for (const d of digitais) d.style.setProperty('--p', fracao.toFixed(4));
   escrever($('porcento'), `${Math.floor(100 * fracao)}%`);
   $('na-fila').hidden = !restam.length;
   escrever($('na-fila'), String(restam.length));
@@ -281,6 +284,7 @@ function adicionar(arquivos) {
   avisar('');
   const lote = { tipo: escolha.tipo, data: escolha.data, pasta: null };
   let repetidos = 0;
+  const novos = [];
   for (const arquivo of arquivos) {
     const marca = `envio|${arquivo.name}|${arquivo.size}|${arquivo.lastModified}|${lote.tipo}|${lote.data}`;
     if (itens.some((i) => i.marca === marca)) { repetidos += 1; continue; }
@@ -298,10 +302,11 @@ function adicionar(arquivos) {
     item.recusado = Boolean(recusa);
     mudar(item, recusa ? 'erro' : 'aguardando', recusa || undefined);
     if (recusa) continue;
+    novos.push(item);
     if (video) descreverVideo(item); else mostrarFoto(item);
   }
   if (repetidos) avisar(repetidos === 1 ? 'Um arquivo já estava na lista.' : `${repetidos} arquivos já estavam na lista.`);
-  if (repetidos < arquivos.length) animarSeta();
+  lancar(novos);
   arrumarLista();
   desenharMes();
   processarFila();
@@ -387,6 +392,9 @@ const escolha = { tipo: null, data: hoje(), ano: 0, mes: 0 };
 function escolherTipo(tipo) {
   escolha.tipo = tipo;
   for (const botao of document.querySelectorAll('.tipo')) botao.setAttribute('aria-pressed', String(botao.dataset.tipo === tipo));
+  $('tipos').style.setProperty('--tipo', Object.keys(NOMES).indexOf(tipo));
+  $('tipos').classList.add('escolhido');
+  mover(digitais[0], [{ scale: 1 }, { scale: 1.05, offset: 0.35 }, { scale: 1 }], 900);
   avisar('');
   desenharQuadro();
   const espera = guardados;
@@ -397,17 +405,22 @@ function escolherTipo(tipo) {
 function desenharQuadro(soltando = false) {
   $('escolher').className = `quadro ${escolha.tipo ?? 'vazio'}${soltando ? ' soltar' : ''}`;
   escrever($('chamada'), soltando ? 'Solte para enviar' : escolha.tipo ? 'Escolher arquivos' : 'Escolha o tipo primeiro');
-  escrever($('apoio'), escolha.tipo ? 'ou arraste para cá' : 'ou arraste os arquivos para cá');
-  escrever($('destino'), escolha.tipo ? caminho(escolha) : 'a pasta do tipo escolhido');
+  area.classList.toggle('solta', soltando);
+  escrever($('apoio'), soltando ? 'o envio começa sozinho' : escolha.tipo ? 'ou arraste para cá' : 'ou arraste os arquivos para cá');
+  const pasta = escolha.tipo ? caminho(escolha) : 'a pasta do tipo escolhido';
+  if ($('destino').textContent === pasta) return;
+  escrever($('destino'), pasta);
+  mover($('destino').parentElement, [{ transform: 'translateY(8px)', opacity: 0 }, { transform: 'none', opacity: 1 }]);
 }
 
 function escolherData(iso) {
   if (iso > hoje()) return;
-  const antes = escolha.data;
   const mesAntes = escolha.ano * 12 + escolha.mes;
   const d = deIso(iso);
   Object.assign(escolha, { data: iso, ano: d.getFullYear(), mes: d.getMonth() });
-  escrever($('dia'), String(d.getDate()));
+  // Os dois algarismos giram até o dia escolhido.
+  String(d.getDate()).padStart(2, '0').split('').forEach((n, k) => { $('dia').children[k].style.transform = `translateY(-${n * 10}%)`; });
+  escrever($('dia-lido'), `${d.getDate()}, `);
   escrever($('semana'), iso === hoje() ? `Hoje, ${SEMANA[d.getDay()].toLowerCase()}` : SEMANA[d.getDay()]);
   escrever($('mes-ano'), `${MESES[d.getMonth()]} de ${d.getFullYear()}`);
   // Se hoje já é sábado, "Hoje" basta.
@@ -417,7 +430,6 @@ function escolherData(iso) {
   $('atalho-sabado').setAttribute('aria-pressed', String(iso === somarDias(hoje(), -(semana + 1))));
   desenharMes(escolha.ano * 12 + escolha.mes - mesAntes);
   desenharQuadro();
-  if (iso !== antes) mover($('dia'), [{ transform: `translateY(${iso > antes ? 28 : -28}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }]);
 }
 
 function desenharMes(passo = 0) {
@@ -432,8 +444,9 @@ function desenharMes(passo = 0) {
     const usados = itens.filter((i) => i.lote.data === iso && i.estado !== 'erro').length;
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `dia${coluna === 6 ? ' sabado' : ''}${iso === hoje() ? ' hoje' : ''}${usados ? ' usado' : ''}`;
+    b.className = `dia${coluna === 6 ? ' sabado' : ''}${iso === hoje() ? ' hoje' : ''}`;
     b.textContent = k + 1;
+    if (usados) b.append(document.createElement('i'));
     b.dataset.dia = iso;
     b.disabled = iso > hoje();
     b.tabIndex = (data.startsWith(prefixo) ? iso === data : k === 0) ? 0 : -1;
@@ -442,6 +455,10 @@ function desenharMes(passo = 0) {
     b.setAttribute('aria-label', `${SEMANA[coluna]}, ${k + 1} de ${MESES[mes]}${iso === hoje() ? ', hoje' : ''}${usados ? `, ${plural(usados, 'arquivo', 'arquivos')}` : ''}`);
     return b;
   }));
+  const casa = inicio.getDay() + deIso(data).getDate() - 1;
+  const guia = document.querySelector('.guia');
+  guia.classList.toggle('on', data.startsWith(prefixo));
+  if (data.startsWith(prefixo)) { guia.style.setProperty('--col', casa % 7); guia.style.setProperty('--lin', Math.floor(casa / 7)); }
   escrever($('mes-visto'), `${MESES[mes]} ${ano}`);
   $('mes-seguinte').disabled = paraIso(new Date(ano, mes + 1, 1)) > hoje();
   if (focado) document.querySelector(`[data-dia="${focado}"]`)?.focus();
@@ -469,17 +486,26 @@ function abrirPainel(abrir) {
 // ---------- movimento ----------
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 function mover(el, quadros, duration = 380) {
-  if (!calmo.matches) el.animate(quadros, { duration, easing: 'cubic-bezier(.3,.8,.3,1)' });
+  if (!calmo.matches) el.animate(quadros, { duration, easing: 'cubic-bezier(.22,.8,.2,1)' });
 }
 function chamarTipos() {
   if (innerWidth < 700) $('tipos').scrollIntoView({ block: 'center', behavior: calmo.matches ? 'auto' : 'smooth' });
   mover($('tipos'), [0, -9, 8, -5, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), 420);
 }
-function animarSeta() {
-  mover($('seta-envio'), [
-    { transform: 'none', opacity: 1 }, { transform: 'translateY(10px) scale(.92)', opacity: 1, offset: 0.25 },
-    { transform: 'translateY(-190px)', opacity: 0, offset: 0.6 }, { transform: 'translateY(60px)', opacity: 0, offset: 0.61 }, { transform: 'none', opacity: 1 },
-  ], 900);
+// Miniaturas que saem do quadro e voam até o resumo no canto.
+function lancar(novos) {
+  if (calmo.matches) return;
+  const c = area.getBoundingClientRect();
+  const pilula = Math.min(296, innerWidth - 24);
+  novos.slice(0, 4).forEach((item, n) => {
+    const voo = document.createElement('i');
+    voo.className = `voo ${item.lote.tipo}${item.video ? ' video' : ''}`;
+    voo.style.setProperty('--n', n);
+    voo.style.setProperty('--dx', `${innerWidth - c.left - c.width / 2 - pilula + 20}px`);
+    voo.style.setProperty('--dy', `${innerHeight - c.top - c.height * 0.42 - 46}px`);
+    voo.onanimationend = () => voo.remove();
+    area.append(voo);
+  });
 }
 
 // ---------- utilidades ----------
@@ -504,6 +530,27 @@ function tempo(segundos) {
 }
 
 // ---------- início ----------
+// A digital é escrita uma vez no HTML: aqui ganha as linhas que acendem e uma cópia para a tela de uploads.
+document.querySelectorAll('.digital .base path').forEach((linha, n) => linha.style.setProperty('--i', n));
+const luz = document.querySelector('.digital .base').cloneNode(true);
+luz.setAttribute('class', 'luz');
+digitais[0].append(luz);
+for (const id of ['sem-uploads', 'geral']) {
+  const copia = digitais[0].cloneNode(true);
+  copia.setAttribute('aria-hidden', 'true');
+  $(id).firstElementChild.after(copia);
+  digitais.push(copia);
+}
+if (matchMedia('(hover: hover)').matches) {
+  area.onpointermove = (e) => {
+    const c = area.getBoundingClientRect();
+    digitais[0].style.setProperty('--mx', ((e.clientX - c.left) / c.width * 2 - 1).toFixed(3));
+    digitais[0].style.setProperty('--my', ((e.clientY - c.top) / c.height * 2 - 1).toFixed(3));
+  };
+  area.onpointerleave = () => { digitais[0].style.setProperty('--mx', 0); digitais[0].style.setProperty('--my', 0); };
+}
+new IntersectionObserver((v) => document.querySelector('.barra').classList.toggle('rolou', !v.at(-1).isIntersecting)).observe(document.querySelector('.sonda'));
+
 escolherData(hoje());
 $('dica-iphone').hidden = !iPhone;
 for (const botao of document.querySelectorAll('.tipo')) botao.onclick = () => escolherTipo(botao.dataset.tipo);
