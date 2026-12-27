@@ -29,7 +29,7 @@ O navegador abre. Entre com a conta da mídia, autorize e confira o e-mail mostr
 npm run publicar
 ```
 
-A página fica em `https://midiaplenus.pages.dev`. O endereço antigo, `https://upload-plenus.devglaubermonteiro.workers.dev`, continua funcionando, e o comando acima atualiza os dois. Ambos ficam na conta Cloudflare `devglaubermonteiro@gmail.com`. O login dela fica em um perfil separado, só para esta pasta. Se pedir para entrar de novo: `npx wrangler auth create upload-plenus --scopes account:read user:read workers:write workers_scripts:write pages:write`.
+A página fica em `https://midiaplenus.pages.dev`. O endereço antigo, `https://upload-plenus.devglaubermonteiro.workers.dev`, continua funcionando, e o comando acima atualiza os dois. Ambos ficam na conta Cloudflare do responsável. O login dela fica em um perfil separado, só para esta pasta. Se pedir para entrar de novo: `npx wrangler auth create upload-plenus --scopes account:read user:read workers:write workers_scripts:write pages:write`.
 
 ## 4. Pegar o link da equipe
 
