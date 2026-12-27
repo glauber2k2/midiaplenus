@@ -56,6 +56,17 @@ test('pacote que já tinha terminado não fica esperando', async () => {
   assert.equal(await acompanhar(p, { aoProgredir() {} }), 'terminou');
 });
 
+test('quando falha, o navegador diz que enviou tudo: esse número não vai para a tela', async () => {
+  const p = new Pacote();
+  const vistos = [];
+  const fim = acompanhar(p, { aoProgredir: (n) => vistos.push(n) });
+  p.avancar(40);
+  p.uploaded = 100;
+  p.terminar('failure', 'bad-status');
+  assert.equal(await fim, 'terminou');
+  assert.deepEqual(vistos, [0, 40]);
+});
+
 test('cancelado pela notificação é diferente de falha', async () => {
   const p = new Pacote();
   const fim = acompanhar(p, { aoProgredir() {} });

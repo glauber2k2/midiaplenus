@@ -28,7 +28,7 @@ export function acompanhar(pacote, { aoProgredir, paciencia = PACIENCIA, conecta
       resolver(como);
     };
     const olhar = () => {
-      aoProgredir(pacote.uploaded);
+      if (pacote.result !== 'failure') aoProgredir(pacote.uploaded); // ao falhar, ele diz que enviou tudo
       if (pacote.result) fim(pacote.failureReason === 'aborted' ? 'cancelado' : 'terminou');
     };
     pacote.addEventListener('progress', olhar);

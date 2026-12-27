@@ -11,6 +11,7 @@ export async function iniciarDriveFalso({ porta = 0, guardarBytes = true } = {})
     perderRespostaFinal: false,
     recusarInteiro: false, // o envio em segundo plano falha de vez
     lentidao: 0, // ms de espera por pedaço recebido
+    respostasVelhas: 0, // logo após uma queda, o Google ainda não conta o que recebeu e responde como antes
   };
   let relogio = Date.now();
   const servidor = http.createServer(async (req, res) => {
@@ -47,7 +48,9 @@ export async function iniciarDriveFalso({ porta = 0, guardarBytes = true } = {})
         return json(200, { id: f.id, size: f.size }, cors);
       };
       const parcial = () => {
-        res.writeHead(308, { ...cors, ...(s.recebido ? { range: `bytes=0-${s.recebido - 1}` } : {}) });
+        const velha = estado.respostasVelhas > 0;
+        if (velha) estado.respostasVelhas -= 1;
+        res.writeHead(308, { ...cors, ...(s.recebido && !velha ? { range: `bytes=0-${s.recebido - 1}` } : {}) });
         res.end();
       };
       const faixa = req.headers['content-range'] ?? '';
@@ -56,16 +59,18 @@ export async function iniciarDriveFalso({ porta = 0, guardarBytes = true } = {})
       if (req.method === 'POST' && !faixa && estado.recusarInteiro) { await lerCorpo(); return json(403, { error: 'recusado' }, cors); }
       if (req.method === 'POST' && !faixa) { s.recebido = 0; s.partes = []; }
       const m = req.method === 'POST' && !faixa ? [0, 0, 0, s.tamanho] : /^bytes (\d+)-(\d+)\/(\d+)$/.exec(faixa);
-      if (!m || Number(m[1]) !== s.recebido || Number(m[3]) !== s.tamanho) { await lerCorpo(); return json(400, { error: 'faixa' }, cors); }
+      if (!m || Number(m[1]) > s.recebido || Number(m[3]) !== s.tamanho) { await lerCorpo(); return json(400, { error: 'faixa' }, cors); }
       const corte = estado.derrubarApos;
       let aceitos = 0;
-      for await (let c of req) {
+      let repetidos = s.recebido - Number(m[1]); // o navegador pode reenviar do começo sozinho: o Google ignora o que já tem
+      try { for await (let c of req) {
+        if (repetidos) { const pular = Math.min(repetidos, c.length); repetidos -= pular; c = c.subarray(pular); }
         if (corte !== null) c = c.subarray(0, Math.max(0, corte - aceitos));
         if (guardarBytes) s.partes.push(c);
         if (estado.lentidao) await new Promise((r) => { setTimeout(r, estado.lentidao); });
         aceitos += c.length; s.recebido += c.length;
         if (corte !== null && aceitos >= corte) { estado.derrubarApos = null; return req.socket.destroy(); }
-      }
+      } } catch { return undefined; } // quem enviava desligou
       if (s.recebido < s.tamanho) return parcial();
       const id = randomUUID();
       s.arquivoId = id;

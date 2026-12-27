@@ -34,3 +34,17 @@ Aprovado em 26/12/2026.
 - iPhone e Firefox: a página precisa ficar aberta; ao voltar para ela, retoma na hora.
 - Zip e arquivos menores que 32 MB: a página precisa ficar aberta.
 - Queda com a página fechada: pode ser preciso escolher o vídeo de novo.
+
+## Correção de 27/12/2026: vídeo longo em 4K demorava a começar e o progresso ia e voltava
+Medido com um arquivo de 3 GB:
+- **Demora:** o navegador copia tudo antes do primeiro byte (30 a 41 s). Pela página, o primeiro byte sai em 0,4 s.
+- **Pulo para 100%:** quando o segundo plano falha, o navegador informa que enviou tudo.
+- **Recomeço:** logo após uma queda, o Google respondeu 0 MB por até 1 s, quando já tinha 126,9 MB. A página acreditava.
+- **Reenvio escondido:** quando a conexão cai, o navegador pode reenviar o pedido do começo sem avisar a página; o progresso congela até alcançar o ponto antigo. O Google ignora o que já tem, então só se perde tempo.
+
+O que mudou:
+- O navegador só leva até 300 MB somados. O resto sobe pela página, que retoma de onde parou.
+- Uma resposta do Drive menor do que já foi enviado só vale depois de repetida três vezes.
+- O andamento na tela nunca volta; o tempo restante é recalculado a partir da retomada.
+- Progresso congelado por 10 s (eram 60 s): a página interrompe, pergunta ao Drive e continua dali.
+- Vídeo pesado interrompido por fechar a página aparece ao reabrir, pedindo para escolher o arquivo de novo.

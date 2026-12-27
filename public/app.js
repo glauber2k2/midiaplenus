@@ -1,11 +1,14 @@
 import { enviarArquivo, SessaoExpirada } from './envio.js';
-import { PESADO, proximos, repartir } from './fila.js';
+import { avancar, cabemNoNavegador, PESADO, proximos, repartir } from './fila.js';
 import { acompanhar, anotarCancelado, enviarPacote, limparCancelados } from './segundo-plano.js';
 import { ErroZip, listarZip } from './zip.js';
 
 const ADIANTADOS = 4; // próximos da fila com o envio já aberto
 const VALIDADE_SESSAO = 6 * 24 * 3600 * 1000; // o Google guarda por 7 dias
-const SEM_AVANCO = 60_000;
+// Quando a conexão cai, o navegador pode reenviar tudo do começo sem avisar: o progresso só congela.
+// Interromper logo e continuar de onde o Drive parou poupa esse reenvio.
+const SEM_AVANCO = 10_000;
+const SEM_RESPOSTA = 60_000; // antes do primeiro byte ou depois do último, a espera é outra
 const LIMITE = 6 * 1024 ** 3;
 const NOMES = { story: 'Story', captacao: 'Horizontal', fotos: 'Fotos', conteudo: 'Conteúdos' }; // na ordem dos botões
 const PASTAS = { story: 'Stories', captacao: 'Horizontal', fotos: 'Fotos', conteudo: 'Conteúdos' }; // iguais às de src/regras.js
@@ -54,16 +57,19 @@ function enviarParte(sessao, blob, inicio, total, aoProgredir, sinal) {
   return new Promise((resolver, rejeitar) => {
     const xhr = new XMLHttpRequest();
     let relogio;
-    const vigiar = () => { clearTimeout(relogio); relogio = setTimeout(() => xhr.abort(), SEM_AVANCO); };
+    const vigiar = (prazo) => { clearTimeout(relogio); relogio = setTimeout(() => xhr.abort(), prazo); };
     const cancelar = () => xhr.abort();
     xhr.open('PUT', sessao);
     xhr.setRequestHeader('Content-Range', `bytes ${inicio}-${inicio + blob.size - 1}/${total}`);
-    xhr.upload.onprogress = (e) => { vigiar(); aoProgredir(e.loaded); };
+    xhr.upload.onprogress = (e) => {
+      vigiar(e.loaded < e.total ? SEM_AVANCO : SEM_RESPOSTA);
+      aoProgredir(e.loaded);
+    };
     xhr.onload = () => resolver(xhr.status);
     xhr.onerror = xhr.onabort = () => rejeitar(new Error('A conexão caiu.'));
     xhr.onloadend = () => { clearTimeout(relogio); sinal.removeEventListener('abort', cancelar); };
     sinal.addEventListener('abort', cancelar);
-    vigiar();
+    vigiar(SEM_RESPOSTA);
     xhr.send(blob);
   });
 }
@@ -95,7 +101,8 @@ async function insistir(item, tarefa) {
 function processarFila() {
   for (const item of proximos(itens)) {
     mudar(item, 'preparando');
-    enviar(item).finally(processarFila);
+    const envio = enviar(item).finally(processarFila);
+    navigator.locks?.request(item.marca, { mode: 'shared' }, () => envio); // avisa outra aba que este envio está vivo
   }
   for (const item of itens.filter((i) => i.estado === 'aguardando').slice(0, ADIANTADOS)) {
     if (item.abertura || memoria.ler(item.marca)) continue;
@@ -127,11 +134,14 @@ async function enviar(item) {
       item.abertura = null;
       const sessao = adiantada ?? await insistir(item, () => abrirSessao(arquivo, lote));
       sinal.throwIfAborted();
-      if (!retomar) memoria.gravar(item.marca, { sessao, em: Date.now() });
+      const { name: nome, size: tamanho } = arquivo;
+      const plano = item.video && tamanho >= PESADO && !item.arquivo.abrir && { id: null, ordem: 0, nome, tamanho, tipo: lote.tipo, data: lote.data };
+      memoria.gravar(item.marca, { sessao, em: retomar ? salva.em : Date.now(), ...(plano ? { plano } : {}) });
+      if (!retomar) item.enviados = 0;
       item.medida = null;
       try {
         await enviarArquivo({
-          arquivo, sessao, retomar, sinal, enviarParte,
+          arquivo, sessao, retomar, sinal, enviarParte, jaEnviado: item.enviados ?? 0,
           consultar: (s, tamanho) => api('/api/envios/situacao', { sessao: s, tamanho }),
           aoProgredir: (bytes) => progredir(item, bytes),
           esperar: (falhas) => { mudar(item, 'reconectando'); return esperar(falhas, sinal); },
@@ -237,15 +247,16 @@ async function recuperar() {
   let marcas = [];
   try { marcas = Object.keys(localStorage).filter((m) => m.startsWith('envio|')); } catch { /* sem memória, nada a mostrar */ }
   const pacotes = new Map();
+  const emOutraAba = new Set((await navigator.locks?.query())?.held.map((l) => l.name));
   for (const marca of marcas) {
     const salva = memoria.ler(marca);
     if (!salva || Date.now() - salva.em >= VALIDADE_SESSAO) { memoria.apagar(marca); continue; }
-    if (!salva.plano || itens.some((i) => i.marca === marca)) continue;
+    if (!salva.plano || emOutraAba.has(marca) || itens.some((i) => i.marca === marca)) continue;
     const { id } = salva.plano;
     pacotes.set(id, [...(pacotes.get(id) ?? []), { marca, ...salva }]);
   }
   for (const [id, salvas] of pacotes) {
-    const envio = await registro?.then((r) => r?.backgroundFetch.get(id)).catch(() => null);
+    const envio = id && await registro?.then((r) => r?.backgroundFetch.get(id)).catch(() => null);
     const pacote = { envio, id };
     pacote.videos = salvas.sort((a, b) => a.plano.ordem - b.plano.ordem).map(({ marca, sessao, plano }) => {
       const item = criarItem({ name: plano.nome, size: plano.tamanho, type: '', semConteudo: true }, { tipo: plano.tipo, data: plano.data, pasta: null }, marca);
@@ -273,11 +284,7 @@ const unicos = (lista) => [...new Set(lista)];
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 function progredir(item, bytes) {
-  const agora = Date.now();
-  if (!bytes || !item.medida) item.medida = { bytes, em: agora }; // a espera antes do primeiro byte não conta
-  const segundos = (agora - item.medida.em) / 1000;
-  item.velocidade = segundos > 4 && bytes < item.arquivo.size ? Math.max(0, bytes - item.medida.bytes) / segundos : 0;
-  item.enviados = bytes;
+  avancar(item, bytes);
   mudar(item, 'enviando');
 }
 
@@ -454,7 +461,7 @@ function incluir(arquivos, lote, problema = '') {
   lancar(novos);
   arrumarLista();
   desenharMes();
-  const paraEntregar = novos.filter(serve);
+  const paraEntregar = cabemNoNavegador(novos.filter(serve));
   if (paraEntregar.length) entregar(paraEntregar);
   processarFila();
 }
@@ -694,7 +701,7 @@ function tamanhoLegivel(bytes) {
 function tempo(segundos) {
   if (segundos < 60) return 'falta menos de 1 min';
   const min = Math.round(segundos / 60);
-  return min < 60 ? `faltam ${min} min` : `faltam ${Math.floor(min / 60)} h ${min % 60} min`;
+  return min < 60 ? `${min === 1 ? 'falta' : 'faltam'} ${min} min` : `faltam ${Math.floor(min / 60)} h ${min % 60} min`;
 }
 
 // ---------- início ----------

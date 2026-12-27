@@ -145,7 +145,7 @@ O que conta é a velocidade de **upload** do Wi-Fi ou 4G/5G. Dez vídeos de 2 GB
 | Risco | O que faremos |
 |---|---|
 | **O iPhone pode comprimir vídeos escolhidos pela Fototeca.** Há relatos de desenvolvedores, sem solução oficial encontrada. | Testar num iPhone real na Etapa 1. Se acontecer, a página orienta a salvar o vídeo em "Arquivos" e enviar por lá, caminho relatado como sem compressão. |
-| **O envio para se o voluntário fechar a página ou bloquear o celular.** No iPhone é uma limitação do navegador. | No Chrome, Edge e Brave, vídeos de 32 MB ou mais seguem em segundo plano. Nos demais casos, tela acesa, aviso visível e retomada automática. Se a página for fechada, será preciso escolher o mesmo arquivo de novo para continuar. |
+| **O envio para se o voluntário fechar a página ou bloquear o celular.** No iPhone é uma limitação do navegador. | No Chrome, Edge e Brave, vídeos de 32 a 300 MB seguem em segundo plano. Os maiores sobem pela página, que começa na hora e retoma de onde parou. Nos demais casos, tela acesa, aviso visível e retomada automática. Se a página for fechada, será preciso escolher o mesmo arquivo de novo para continuar. |
 | **O envio direto do navegador ao Drive falhar.** O Google respondeu bem a um teste básico, mas falta testar com um envio real. | É o primeiro teste da Etapa 1, antes de construir o resto. |
 | **A autorização do Google vencer.** Em modo de teste, ela dura 7 dias. | Publicar o app em modo "produção" e mostrar um erro claro se for preciso reautorizar. |
 | **O link da equipe vazar.** Quem tiver o link consegue enviar arquivos. | Gerar um link novo desativa o antigo. Pelo link só dá para enviar. Não dá para ver nada nem apagar o que outra pessoa enviou; um vídeo que a própria pessoa cancelou vai para a lixeira. |
@@ -182,8 +182,8 @@ Se a Etapa 1 falhar, paramos e revemos a opção antes de investir no resto.
 - **Página:** HTML, CSS e JavaScript puros, sem framework.
 - **Servidor:** um Cloudflare Worker, sem banco de dados.
 - **Envio:** *resumable upload* da Drive API v3, em um pedido contínuo, que o navegador lê aos poucos sem encher a memória. Até 6 arquivos juntos, no máximo 2 pesados.
-- **Segundo plano:** *Background Fetch*, onde existe; se o navegador recusar, a página envia normalmente.
-- **Retomada:** o Worker consulta ao Drive quanto já chegou, porque o navegador pode não ter acesso a essa informação (cabeçalho `Range`).
+- **Segundo plano:** *Background Fetch*, onde existe, até 300 MB por vez: antes de começar, o navegador copia tudo, e numa queda recomeça do zero. Acima disso, ou se ele recusar, a página envia.
+- **Retomada:** o Worker consulta ao Drive quanto já chegou, porque o navegador pode não ter acesso a essa informação (cabeçalho `Range`). Logo após uma queda, o Drive pode responder um número atrasado, às vezes zero; a página só aceita um valor menor depois de três respostas iguais.
 - **Conferência:** o Worker compara o tamanho gravado no Drive com o original.
 - **Link da equipe:** a chave vai no trecho depois do `#`, que não aparece nos registros do servidor; a página a envia ao Worker a cada pedido.
 - **Pastas:** identificadas por metadados, para dois envios simultâneos não resultarem em pastas repetidas em uso.
