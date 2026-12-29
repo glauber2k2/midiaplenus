@@ -223,16 +223,10 @@ button:disabled { cursor: default; }
 .chamada-app h3 { font-size: 1.375rem; font-weight: 700; line-height: 1.15; letter-spacing: -.03em; }
 .chamada-app p { margin-top: 6px; color: var(--suave); }
 #instalar .principal { grid-column: 1 / -1; justify-self: stretch; margin: 0; }
-.aparelhos { display: flex; gap: 8px; }
-.aparelhos .ficha { background: #fff; }
-.aparelhos .ficha[aria-pressed=true] { background: var(--claro); }
-.guias { display: grid; gap: 14px; }
 .guia-app { padding: 24px 22px; }
-.guia-app h3 { font-size: 1.125rem; font-weight: 700; }
-.guia-app ol { display: grid; gap: 18px; margin: 18px 0 0; padding: 0; list-style: none; }
+.guia-app ol { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
 .guia-app li { display: flex; align-items: center; gap: 14px; }
 .guia-app li i { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--fundo); color: var(--verde); }
-.guia-app > p { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--linha); font-size: .875rem; color: var(--suave); }
 
 /* ---------- rodapé ---------- */
 .rodape {
@@ -353,11 +347,7 @@ dialog::backdrop { background: rgba(0, 33, 48, .55); }
 @container palco (min-width: 420px) {
   .quadro.story { --l: 207px; --a: 368px; } .quadro.captacao { --l: 400px; --a: 225px; } .quadro.vazio { --l: 380px; --a: 260px; }
 }
-@media (max-width: 699px) {
-  [data-ver=iphone] [data-guia=android], [data-ver=android] [data-guia=iphone] { display: none; }
-  .guia-app h3 { position: absolute; clip-path: inset(50%); } /* os botões logo acima já dizem qual é */
-  .guia-app ol { margin: 0; }
-}
+@media (max-width: 999px) { .rodape [data-instalar] { display: none; } } /* ali já há o convite, logo acima */
 @media (max-width: 359px) {
   .tipo b { font-size: .875rem; }
   #tipos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -368,8 +358,7 @@ dialog::backdrop { background: rgba(0, 33, 48, .55); }
 @media (min-width: 700px) {
   :root { --lado: 32px; --respiro: 20px; }
   .largo { display: inline; }
-  .convite, .aparelhos { display: none; }
-  .guias { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #instalar .pagina-corpo > div { max-width: 680px; }
   .guia-app { padding: 28px 26px; }
   .chamada-app { grid-template-columns: auto minmax(0, 1fr) auto; }
   #instalar .principal { grid-column: auto; }
@@ -400,6 +389,7 @@ dialog::backdrop { background: rgba(0, 33, 48, .55); }
 
 /* Notebook e desktop: a página inteira cabe na altura da tela, e os espaços acompanham essa altura. */
 @media (min-width: 1000px) {
+  .convite { display: none; }
   :root { --lado: 48px; --barra: 68px; }
   .barra > div::after { content: ""; position: absolute; left: var(--lado); right: var(--lado); bottom: 0; border-bottom: 1px solid var(--linha); transition: opacity .3s; }
   .rolou > div::after { opacity: 0; }

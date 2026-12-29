@@ -1,4 +1,5 @@
 import { escolherChave, lerLink } from './acesso.js';
+import { reconhecer } from './aparelho.js';
 import { enviarArquivo, SessaoExpirada } from './envio.js';
 import { avancar, cabemNoNavegador, PESADO, proximos, repartir } from './fila.js';
 import { jaEsta } from './repetidos.js';
@@ -20,7 +21,8 @@ const VIDEO = /\.(mp4|m4v|mov|webm|mkv|avi|3gp|m2?ts|mxf)$/i;
 const FOTO = /\.(jpe?g|png|webp|gif|hei[cf]|avif|tiff?|dng|cr[23]|nef|arw|raf)$/i;
 const ehZip = (arquivo) => /\.zip$/i.test(arquivo.name) || /^application\/(x-)?zip/.test(arquivo.type);
 const SOBRA = /(^|\/)(__MACOSX\/|\.|thumbs\.db$|desktop\.ini$)/i; // arquivos ocultos que o sistema põe no zip
-const iPhone = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const aparelho = reconhecer(navigator);
+const iPhone = aparelho.guia === 'iphone'; // e iPad
 
 const $ = (id) => document.getElementById(id);
 const itens = [];
@@ -821,14 +823,10 @@ $('instalar-agora').onclick = async () => {
   $('instalar-agora').hidden = true;
   await pedido?.prompt();
 };
-function mostrarGuia(aparelho) {
-  $('instalar').dataset.ver = aparelho;
-  for (const botao of document.querySelectorAll('[data-aparelho]')) botao.setAttribute('aria-pressed', String(botao.dataset.aparelho === aparelho));
-}
-for (const botao of document.querySelectorAll('[data-aparelho]')) botao.onclick = () => mostrarGuia(botao.dataset.aparelho);
+// O aviso e o passo a passo são só os deste aparelho.
+for (const el of document.querySelectorAll('.aparelho')) escrever(el, aparelho.nome);
+document.querySelector(`[data-guia=${aparelho.guia}]`).hidden = false;
 for (const botao of document.querySelectorAll('[data-instalar]')) botao.onclick = () => $('instalar').showModal();
-mostrarGuia(iPhone ? 'iphone' : 'android');
-if (!/Android/.test(navigator.userAgent)) escrever($('instalar-agora'), 'Instalar neste computador');
 
 $('colar-link').onsubmit = async (e) => {
   e.preventDefault();

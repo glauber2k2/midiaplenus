@@ -23,4 +23,4 @@
 
 - **iPhone:** abra o link no Safari, toque em **Compartilhar** (se não aparecer, toque antes nos três pontinhos), depois em **Adicionar à Tela de Início** e em **Adicionar**.
 - **Android:** abra o link no Chrome, toque nos três pontinhos, depois em **Adicionar à tela inicial** ou **Instalar app**.
-- O passo a passo também está na página, em **Instalar app**.
+- A página reconhece o aparelho e mostra o passo a passo dele: toque em **Ver como**, no fim da página.

@@ -117,12 +117,12 @@
           </p>
         </section>
       </div>
-      <button type="button" class="convite" data-instalar><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3.5H8a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-13a2 2 0 0 0-2-2h-1M12 3.5V13M8.8 10l3.2 3.2 3.2-3.2"/></svg><span>Use como app no celular. <b>Ver como</b></span></button>
+      <button type="button" class="convite" data-instalar><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3.5H8a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-13a2 2 0 0 0-2-2h-1M12 3.5V13M8.8 10l3.2 3.2 3.2-3.2"/></svg><span>Use como app no seu <span class="aparelho">celular</span>. <b>Ver como</b></span></button>
     </div>
   </main>
 
   <footer class="rodape">
-    <nav aria-label="Rodapé"><button type="button" id="abrir-ajuda">Como enviar</button><button type="button" data-instalar>Instalar app</button><a href="sobre">Sobre</a><a href="privacidade">Privacidade</a></nav>
+    <nav aria-label="Rodapé"><button type="button" id="abrir-ajuda">Como enviar</button><button type="button" data-instalar><span>Instalar no <span class="aparelho">celular</span></span></button><a href="sobre">Sobre</a><a href="privacidade">Privacidade</a></nav>
     <span>Envio de fotos e vídeos, equipe de mídia da Rede Plenus</span>
   </footer>
 
@@ -172,39 +172,53 @@
   <dialog id="instalar" class="pagina" aria-labelledby="titulo-instalar">
     <div class="pagina-topo">
       <button type="button" class="acao-topo" data-fechar aria-label="Voltar"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
-      <h2 id="titulo-instalar">Instalar app</h2>
+      <h2 id="titulo-instalar">Instalar no <span class="aparelho">celular</span></h2>
     </div>
     <div class="pagina-corpo"><div>
       <div class="chamada-app">
         <img src="icone-192.png" alt="" width="72" height="72">
-        <div><h3>A página na tela do celular</h3><p>Um toque no ícone e já dá para enviar, sem procurar o link.</p></div>
+        <div><h3>Mídia Plenus no seu <span class="aparelho">celular</span></h3><p>Abra pelo ícone e já dá para enviar, sem procurar o link.</p></div>
         <button type="button" class="principal" id="instalar-agora" hidden>Instalar agora</button>
       </div>
-      <div class="aparelhos" role="group" aria-label="Seu celular">
-        <button type="button" class="ficha" data-aparelho="iphone">iPhone</button>
-        <button type="button" class="ficha" data-aparelho="android">Android</button>
-      </div>
-      <div class="guias">
-        <section class="cartao guia-app" data-guia="iphone">
-          <h3>No iPhone</h3>
-          <ol>
-          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M8 7l4-3.5L16 7M7 11H6a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 18 11h-1"/></svg></i><span>Com esta página aberta no Safari, toque em <b>Compartilhar</b>. Se o botão não aparecer, toque antes nos <b>três pontinhos</b>.</span></li>
+      <section class="cartao guia-app" data-guia="iphone" hidden>
+        <ol>
+          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M8 7l4-3.5L16 7M7 11H6a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 18 11h-1"/></svg></i><span>Com esta página aberta, toque em <b>Compartilhar</b>. Se o botão não aparecer, toque antes nos <b>três pontinhos</b>.</span></li>
           <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 8.5v7M8.5 12h7"/></svg></i><span>Role a lista e toque em <b>Adicionar à Tela de Início</b>.</span></li>
           <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i><span>Se aparecer <b>Abrir como App</b>, deixe ligado. Toque em <b>Adicionar</b>.</span></li>
           <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 9v10.5h11V9"/></svg></i><span>Abra pelo ícone <b>Mídia Plenus</b>.</span></li>
-          </ol>
-        </section>
-        <section class="cartao guia-app" data-guia="android">
-          <h3>No Android</h3>
-          <ol>
-          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01"/></svg></i><span>Com esta página aberta no Chrome, toque nos <b>três pontinhos</b>, no alto da tela.</span></li>
+        </ol>
+      </section>
+      <section class="cartao guia-app" data-guia="android" hidden>
+        <ol>
+          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01"/></svg></i><span>Com esta página aberta, toque nos <b>três pontinhos</b> do navegador.</span></li>
           <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3.5H8a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-13a2 2 0 0 0-2-2h-1M12 3.5V13M8.8 10l3.2 3.2 3.2-3.2"/></svg></i><span>Toque em <b>Adicionar à tela inicial</b> ou <b>Instalar app</b>.</span></li>
           <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i><span>Confirme em <b>Instalar</b>.</span></li>
           <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 9v10.5h11V9"/></svg></i><span>Abra pelo ícone <b>Mídia Plenus</b>.</span></li>
-          </ol>
-          <p>No navegador da Samsung, toque nos três risquinhos, embaixo, e em <b>Adicionar página a</b>.</p>
-        </section>
-      </div>
+        </ol>
+      </section>
+      <section class="cartao guia-app" data-guia="samsung" hidden>
+        <ol>
+          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></i><span>Com esta página aberta, toque nos <b>três risquinhos</b> do navegador, embaixo.</span></li>
+          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 8.5v7M8.5 12h7"/></svg></i><span>Toque em <b>Adicionar página a</b> e em <b>Tela inicial</b>.</span></li>
+          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i><span>Confirme em <b>Adicionar</b>.</span></li>
+          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 9v10.5h11V9"/></svg></i><span>Abra pelo ícone <b>Mídia Plenus</b>.</span></li>
+        </ol>
+      </section>
+      <section class="cartao guia-app" data-guia="mac" hidden>
+        <ol>
+          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M8 7l4-3.5L16 7M7 11H6a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 18 11h-1"/></svg></i><span>No Safari, abra o menu <b>Arquivo</b>, no alto da tela.</span></li>
+          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 8.5v7M8.5 12h7"/></svg></i><span>Clique em <b>Adicionar ao Dock</b>.</span></li>
+          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i><span>Confirme em <b>Adicionar</b>.</span></li>
+          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 9v10.5h11V9"/></svg></i><span>Abra pelo ícone <b>Mídia Plenus</b>.</span></li>
+        </ol>
+      </section>
+      <section class="cartao guia-app" data-guia="computador" hidden>
+        <ol>
+          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3.5H8a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-13a2 2 0 0 0-2-2h-1M12 3.5V13M8.8 10l3.2 3.2 3.2-3.2"/></svg></i><span>No Chrome, no Edge ou no Brave, clique no ícone de <b>instalar</b>, no fim da barra de endereço.</span></li>
+          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i><span>Confirme em <b>Instalar</b>.</span></li>
+          <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 9v10.5h11V9"/></svg></i><span>Abra pelo ícone <b>Mídia Plenus</b>.</span></li>
+        </ol>
+      </section>
     </div></div>
   </dialog>
 
