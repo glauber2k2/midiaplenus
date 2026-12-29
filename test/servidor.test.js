@@ -192,3 +192,29 @@ test('consulta o espaço e abre o envio ao mesmo tempo, para cada arquivo começ
   assert.equal(await drive.abrirEnvio({ pastaId: 'p', nome: 'a', mime: 'image/png', tamanho: 5, origem: 'https://x' }), 'https://sessao');
   await assert.rejects(drive.abrirEnvio({ pastaId: 'p', nome: 'a', mime: 'image/png', tamanho: 6, origem: 'https://x' }), { codigo: 'sem_espaco' });
 });
+
+test('diz o que a pasta já tem do mesmo tamanho, e só isso', async () => {
+  const { json: { pastaId } } = await chamar('/api/pastas', { tipo: 'story', data: '2026-12-20' });
+  const guardar = async (nome, texto) => {
+    const { json } = await chamar('/api/envios', { pastaId, nome, mime: 'image/jpeg', tamanho: texto.length });
+    await put(json.sessao, Buffer.from(texto), 0, texto.length);
+  };
+  await guardar('a.jpg', 'abcde');
+  await guardar('b.jpg', 'fghij');
+  await guardar('c.jpg', 'outro tamanho');
+  drive.estado.porPagina = 1; // a pasta pode ter mais arquivos do que cabem em uma resposta
+  const { status, json } = await chamar('/api/envios/existentes', { pastaId, tamanhos: [5, 999] });
+  assert.equal(status, 200);
+  assert.deepEqual(json.arquivos.map((a) => [a.nome, a.tamanho]), [['a.jpg', 5], ['b.jpg', 5]]);
+  assert.equal(json.arquivos[0].sha256, '36bbe50ed96841d10443bcb670d6554f0a34b761be67ec9c4a8ad2c0c44ca42c');
+  [...drive.estado.arquivos.values()].find((f) => f.name === 'a.jpg').trashed = true;
+  assert.deepEqual((await chamar('/api/envios/existentes', { pastaId, tamanhos: [5] })).json.arquivos.map((a) => a.nome), ['b.jpg']);
+});
+
+test('recusa consulta de existentes malformada', async () => {
+  const pastaId = 'pasta-valida-123';
+  for (const corpo of [{ pastaId: "x' or '1'='1", tamanhos: [5] }, { pastaId }, { pastaId, tamanhos: [] }, { pastaId, tamanhos: ['5'] }, { pastaId, tamanhos: [0] }]) {
+    assert.equal((await chamar('/api/envios/existentes', corpo)).status, 400, JSON.stringify(corpo));
+  }
+  assert.equal((await chamar('/api/envios/existentes', { pastaId, tamanhos: [5] }, { chave: 'errada' })).status, 401);
+});

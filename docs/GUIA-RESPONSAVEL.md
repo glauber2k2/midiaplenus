@@ -51,6 +51,8 @@ npm run link https://midiaplenus.pages.dev novo
 npm run publicar
 ```
 
+Quem instalou o app no **Android** só precisa abrir o link novo uma vez. No **iPhone**, a pessoa abre o app e cola o link novo na tela que aparece.
+
 **A página diz que a ligação com o Drive venceu.** Repita os passos 2 e 3. O link continua o mesmo.
 
 **A página diz que o Drive está sem espaço.** Libere espaço na conta da mídia e esvazie a lixeira.

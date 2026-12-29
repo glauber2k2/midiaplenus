@@ -8,7 +8,7 @@ import { iniciarDriveFalso } from '../test/drive-falso.js';
 
 const PORTA = 8790;
 const raiz = fileURLToPath(new URL('../public', import.meta.url));
-const tipos = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' };
+const tipos = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const drive = await iniciarDriveFalso({ porta: 8791, guardarBytes: false });
 // A mesma política de segurança do site, para um bloqueio aparecer já aqui.
 const politica = /Content-Security-Policy: (.+)/.exec(await readFile(join(raiz, '_headers'), 'utf8'))[1].trim()

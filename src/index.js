@@ -12,16 +12,27 @@ const rotas = {
   },
 
   'POST /api/envios': async ({ corpo, drive, origem }) => {
-    if (typeof corpo.pastaId !== 'string' || !/^[\w-]{10,100}$/.test(corpo.pastaId)) {
-      throw new ErroApi(400, 'pasta_invalida', 'Pasta inválida.');
+    return { sessao: await drive.abrirEnvio({ ...validarArquivo(corpo), pastaId: lerPasta(corpo), origem }) };
+  },
+
+  // Para a página avisar de arquivo repetido. Só conta o que tem o mesmo tamanho de algum que a pessoa já tem em mãos.
+  'POST /api/envios/existentes': async ({ corpo, drive }) => {
+    const { tamanhos } = corpo;
+    if (!Array.isArray(tamanhos) || !tamanhos.length || !tamanhos.every((n) => Number.isSafeInteger(n) && n > 0)) {
+      throw new ErroApi(400, 'tamanho_invalido', 'Tamanho inválido.');
     }
-    return { sessao: await drive.abrirEnvio({ ...validarArquivo(corpo), pastaId: corpo.pastaId, origem }) };
+    return { arquivos: await drive.existentes(lerPasta(corpo), new Set(tamanhos)) };
   },
 
   'POST /api/envios/situacao': async ({ corpo, drive }) => drive.situacao(corpo.sessao, lerTamanho(corpo)),
 
   'POST /api/envios/descartar': async ({ corpo, drive }) => drive.descartar(corpo.sessao, lerTamanho(corpo)),
 };
+
+function lerPasta({ pastaId }) {
+  if (typeof pastaId !== 'string' || !/^[\w-]{10,100}$/.test(pastaId)) throw new ErroApi(400, 'pasta_invalida', 'Pasta inválida.');
+  return pastaId;
+}
 
 function lerTamanho({ tamanho }) {
   if (!Number.isSafeInteger(tamanho) || tamanho <= 0) throw new ErroApi(400, 'tamanho_invalido', 'Tamanho inválido.');

@@ -90,6 +90,23 @@ export function criarDrive(env, buscar = (...a) => fetch(...a)) {
     pastaRaiz,
     pastaDaData: (tipo, data) => garantirPasta(`dia:${tipo}:${data}`, data, () => pastaDoTipo(data.slice(0, 4), tipo)),
 
+    async existentes(pastaId, tamanhos) {
+      const achados = [];
+      let pagina;
+      do {
+        const busca = new URLSearchParams({
+          q: `'${pastaId}' in parents and trashed=false`, pageSize: '1000',
+          fields: 'nextPageToken,files(name,size,sha256Checksum)', ...(pagina ? { pageToken: pagina } : {}),
+        });
+        const { files, nextPageToken } = await (await chamar(`/drive/v3/files?${busca}`)).json();
+        for (const { name, size, sha256Checksum } of files) {
+          if (tamanhos.has(Number(size))) achados.push({ nome: name, tamanho: Number(size), sha256: sha256Checksum });
+        }
+        pagina = nextPageToken;
+      } while (pagina);
+      return achados;
+    },
+
     async conta() {
       return (await (await chamar('/drive/v3/about?fields=user(emailAddress)')).json()).user.emailAddress;
     },

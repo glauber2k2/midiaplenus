@@ -206,6 +206,33 @@ button:disabled { cursor: default; }
 #bloqueio { margin-top: 24px; padding: 32px 28px; }
 #bloqueio h2 { font-size: 1.375rem; font-weight: 700; letter-spacing: -.02em; }
 #bloqueio p { margin-top: 6px; color: var(--suave); }
+#colar-link { display: grid; justify-items: start; gap: 8px; margin-top: 24px; }
+#colar-link label { font-weight: 600; }
+#colar-link input { width: 100%; min-height: 52px; padding: 0 16px; border: 1.5px solid #75858b; border-radius: 14px; background: #fff; color: inherit; font: inherit; }
+#colar-link .principal { justify-self: start; }
+#erro-link { color: var(--erro); font-weight: 600; }
+#erro-link:empty { display: none; }
+
+/* ---------- convite discreto e página de instalação ---------- */
+.convite { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 14px; font-size: .875rem; line-height: 1.35; text-align: left; color: var(--suave); }
+.convite svg { flex: none; }
+.convite b { color: var(--verde); font-weight: 700; white-space: nowrap; }
+.como-app [data-instalar], .bloqueado [data-instalar] { display: none; }
+.chamada-app { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; padding: 8px 4px 12px; }
+.chamada-app img { border-radius: 17px; }
+.chamada-app h3 { font-size: 1.375rem; font-weight: 700; line-height: 1.15; letter-spacing: -.03em; }
+.chamada-app p { margin-top: 6px; color: var(--suave); }
+#instalar .principal { grid-column: 1 / -1; justify-self: stretch; margin: 0; }
+.aparelhos { display: flex; gap: 8px; }
+.aparelhos .ficha { background: #fff; }
+.aparelhos .ficha[aria-pressed=true] { background: var(--claro); }
+.guias { display: grid; gap: 14px; }
+.guia-app { padding: 24px 22px; }
+.guia-app h3 { font-size: 1.125rem; font-weight: 700; }
+.guia-app ol { display: grid; gap: 18px; margin: 18px 0 0; padding: 0; list-style: none; }
+.guia-app li { display: flex; align-items: center; gap: 14px; }
+.guia-app li i { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--fundo); color: var(--verde); }
+.guia-app > p { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--linha); font-size: .875rem; color: var(--suave); }
 
 /* ---------- rodapé ---------- */
 .rodape {
@@ -265,7 +292,7 @@ dd { font-weight: 600; overflow-wrap: anywhere; }
 .cancelar { color: var(--suave); }
 .trilho { stroke: #d3dde0; }
 .arco { stroke: #d9601f; transition: stroke-dasharray .25s linear; }
-.erro .trilho, .erro .arco { stroke: transparent; }
+.erro .trilho, .erro .arco, .repetido .trilho, .repetido .arco { stroke: transparent; }
 .reconectando .arco, .reconectando .trilho { animation: pisca .8s infinite alternate; }
 .feito { display: none; flex: none; place-items: center; width: 44px; height: 44px; color: var(--verde); }
 .enviado .feito { display: grid; animation: entra .5s var(--mola); }
@@ -274,8 +301,8 @@ dd { font-weight: 600; overflow-wrap: anywhere; }
 /* ---------- uploads em tela cheia e ajuda ---------- */
 dialog { padding: 0; border: 0; color: inherit; }
 dialog::backdrop { background: rgba(0, 33, 48, .55); }
-#uploads { width: 100%; height: 100vh; height: 100dvh; max-width: none; max-height: none; background: var(--fundo); }
-#uploads[open] { display: flex; flex-direction: column; animation: sobe .5s var(--macio); }
+.pagina { width: 100%; height: 100vh; height: 100dvh; max-width: none; max-height: none; background: var(--fundo); }
+.pagina[open] { display: flex; flex-direction: column; animation: sobe .5s var(--macio); }
 .pagina-topo { flex: none; display: flex; align-items: center; gap: 4px; min-height: 72px; padding: env(safe-area-inset-top) 20px 0 8px; }
 .pagina-topo h2 { font-size: 1.0625rem; font-weight: 700; }
 .pagina-corpo { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 8px 20px calc(56px + env(safe-area-inset-bottom)); }
@@ -326,6 +353,11 @@ dialog::backdrop { background: rgba(0, 33, 48, .55); }
 @container palco (min-width: 420px) {
   .quadro.story { --l: 207px; --a: 368px; } .quadro.captacao { --l: 400px; --a: 225px; } .quadro.vazio { --l: 380px; --a: 260px; }
 }
+@media (max-width: 699px) {
+  [data-ver=iphone] [data-guia=android], [data-ver=android] [data-guia=iphone] { display: none; }
+  .guia-app h3 { position: absolute; clip-path: inset(50%); } /* os botões logo acima já dizem qual é */
+  .guia-app ol { margin: 0; }
+}
 @media (max-width: 359px) {
   .tipo b { font-size: .875rem; }
   #tipos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -336,6 +368,11 @@ dialog::backdrop { background: rgba(0, 33, 48, .55); }
 @media (min-width: 700px) {
   :root { --lado: 32px; --respiro: 20px; }
   .largo { display: inline; }
+  .convite, .aparelhos { display: none; }
+  .guias { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guia-app { padding: 28px 26px; }
+  .chamada-app { grid-template-columns: auto minmax(0, 1fr) auto; }
+  #instalar .principal { grid-column: auto; }
   .miolo { padding-bottom: 40px; }
   .topo p { margin-top: 14px; font-size: 1.125rem; }
   #tipos { margin-top: 26px; }

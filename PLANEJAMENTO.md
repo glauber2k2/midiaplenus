@@ -115,6 +115,8 @@ Corrija qualquer uma que não combine com a equipe.
 | Acesso | Link da equipe com uma chave embutida, compartilhado no WhatsApp | Ninguém digita nada, e quem não tem o link não consegue enviar |
 | Ordem das pastas | Ano, tipo e data | Junta todos os stories do ano em um lugar só |
 | Dois cultos no mesmo dia | Ficam na mesma pasta de data | Mantém a tela simples |
+| Arquivo repetido | Avisa e não envia, com botão para enviar assim mesmo. Olha só a pasta de destino: até 64 MB compara o conteúdo; acima, nome e tamanho | Não gasta internet nem espaço, e ninguém fica impedido |
+| Ícone no celular | App instalável (PWA), sem funcionar offline | No iPhone, o ícone guarda o link com a chave, por isso ali não há manifesto |
 | Tipos de arquivo | Só fotos e vídeos | Evita uso indevido |
 | Tamanho máximo | 6 GB por arquivo | Cobre 5 minutos em 4K com folga |
 | Vídeo com mais de 5 min | Avisa, mas não bloqueia | Não perder um registro importante |

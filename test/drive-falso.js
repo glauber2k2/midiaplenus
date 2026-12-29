@@ -1,6 +1,6 @@
 // Imita o que usamos do Google: OAuth, pastas, espaço e envio retomável.
 import http from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 export async function iniciarDriveFalso({ porta = 0, guardarBytes = true } = {}) {
   const estado = {
@@ -11,6 +11,7 @@ export async function iniciarDriveFalso({ porta = 0, guardarBytes = true } = {})
     perderRespostaFinal: false,
     recusarInteiro: false, // o envio em segundo plano falha de vez
     lentidao: 0, // ms de espera por pedaço recebido
+    listaQuebrada: false, porPagina: 1000, // ao listar o que há em uma pasta
     respostasVelhas: 0, // logo após uma queda, o Google ainda não conta o que recebeu e responde como antes
   };
   let relogio = Date.now();
@@ -57,7 +58,7 @@ export async function iniciarDriveFalso({ porta = 0, guardarBytes = true } = {})
       if (/^bytes \*\/\d+$/.test(faixa)) { await lerCorpo(); return s.arquivoId ? final() : parcial(); }
       // Sem faixa (segundo plano): o arquivo vem inteiro do começo, e o Google troca o que já tinha.
       if (req.method === 'POST' && !faixa && estado.recusarInteiro) { await lerCorpo(); return json(403, { error: 'recusado' }, cors); }
-      if (req.method === 'POST' && !faixa) { s.recebido = 0; s.partes = []; }
+      if (req.method === 'POST' && !faixa) { s.recebido = 0; s.partes = []; s.resumo = createHash('sha256'); }
       const m = req.method === 'POST' && !faixa ? [0, 0, 0, s.tamanho] : /^bytes (\d+)-(\d+)\/(\d+)$/.exec(faixa);
       if (!m || Number(m[1]) > s.recebido || Number(m[3]) !== s.tamanho) { await lerCorpo(); return json(400, { error: 'faixa' }, cors); }
       const corte = estado.derrubarApos;
@@ -67,6 +68,7 @@ export async function iniciarDriveFalso({ porta = 0, guardarBytes = true } = {})
         if (repetidos) { const pular = Math.min(repetidos, c.length); repetidos -= pular; c = c.subarray(pular); }
         if (corte !== null) c = c.subarray(0, Math.max(0, corte - aceitos));
         if (guardarBytes) s.partes.push(c);
+        s.resumo.update(c);
         if (estado.lentidao) await new Promise((r) => { setTimeout(r, estado.lentidao); });
         aceitos += c.length; s.recebido += c.length;
         if (corte !== null && aceitos >= corte) { estado.derrubarApos = null; return req.socket.destroy(); }
@@ -74,7 +76,7 @@ export async function iniciarDriveFalso({ porta = 0, guardarBytes = true } = {})
       if (s.recebido < s.tamanho) return parcial();
       const id = randomUUID();
       s.arquivoId = id;
-      estado.arquivos.set(id, { ...s.meta, id, size: String(s.recebido - (estado.tamanhoErrado ? 1 : 0)), bytes: Buffer.concat(s.partes), createdTime: new Date(relogio++).toISOString() });
+      estado.arquivos.set(id, { ...s.meta, id, size: String(s.recebido - (estado.tamanhoErrado ? 1 : 0)), bytes: Buffer.concat(s.partes), sha256Checksum: s.resumo.digest('hex'), createdTime: new Date(relogio++).toISOString() });
       if (estado.perderRespostaFinal) { estado.perderRespostaFinal = false; return req.socket.destroy(); }
       return final();
     }
@@ -84,11 +86,22 @@ export async function iniciarDriveFalso({ porta = 0, guardarBytes = true } = {})
       const meta = JSON.parse((await lerCorpo()).toString());
       if (!estado.arquivos.has(meta.parents[0])) return json(404, { error: 'pasta' });
       const id = randomUUID();
-      estado.sessoes.set(id, { meta, origem: req.headers.origin, tamanho: Number(req.headers['x-upload-content-length']), recebido: 0, partes: [] });
+      estado.sessoes.set(id, { meta, origem: req.headers.origin, tamanho: Number(req.headers['x-upload-content-length']), recebido: 0, partes: [], resumo: createHash('sha256') });
       return json(200, undefined, { location: `http://${req.headers.host}/upload/drive/v3/files?uploadType=resumable&upload_id=${id}` });
     }
     if (url.pathname === '/drive/v3/about') return json(200, { storageQuota: estado.espaco, user: { emailAddress: 'midia@exemplo.com' } });
     if (url.pathname === '/drive/v3/files' && req.method === 'GET') {
+      const pasta = /^'([^']+)' in parents and trashed=false/.exec(url.searchParams.get('q'))?.[1];
+      if (pasta) { // conteúdo de uma pasta, em páginas
+        if (estado.listaQuebrada) return json(500, { error: 'lista' });
+        const inicio = Number(url.searchParams.get('pageToken') ?? 0);
+        const fim = inicio + Math.min(estado.porPagina, Number(url.searchParams.get('pageSize')));
+        const dentro = [...estado.arquivos.values()].filter((f) => !f.trashed && f.parents?.includes(pasta));
+        return json(200, {
+          files: dentro.slice(inicio, fim).map(({ name, size, sha256Checksum }) => ({ name, size, sha256Checksum })),
+          ...(fim < dentro.length ? { nextPageToken: String(fim) } : {}),
+        });
+      }
       const valor = /key='plenus' and value='([^']+)'/.exec(url.searchParams.get('q'))?.[1];
       const files = [...estado.arquivos.values()]
         .filter((f) => !f.trashed && f.appProperties?.plenus === valor)

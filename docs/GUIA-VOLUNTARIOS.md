@@ -14,6 +14,13 @@
 - **Vídeos longos (mais de 300 MB):** começam na hora e precisam da página aberta até o fim. No computador, pode usar outras abas; no celular, deixe a página na tela.
 - Fotos, vídeos com menos de 32 MB e zip também precisam da página aberta.
 - Se o navegador perguntar se o site pode baixar vários arquivos, toque em **Permitir**: é o segundo plano dos vídeos.
+- **Já está no Drive:** se alguém já mandou o mesmo arquivo para a mesma pasta, ele não sobe de novo. Se quiser mandar assim mesmo, toque em **Enviar mesmo assim**.
 - Se a internet cair, o envio continua sozinho quando ela voltar.
 - Fechou sem querer? Abra o link e escolha o mesmo arquivo, com o mesmo tipo e a mesma data. Ele tenta continuar de onde parou.
 - No iPhone, se aparecer que o vídeo não está em 4K, salve-o no app **Arquivos** e escolha por lá.
+
+**Ter o ícone na tela do celular**
+
+- **iPhone:** abra o link no Safari, toque em **Compartilhar** (se não aparecer, toque antes nos três pontinhos), depois em **Adicionar à Tela de Início** e em **Adicionar**.
+- **Android:** abra o link no Chrome, toque nos três pontinhos, depois em **Adicionar à tela inicial** ou **Instalar app**.
+- O passo a passo também está na página, em **Instalar app**.

@@ -1,5 +1,7 @@
+import { escolherChave, lerLink } from './acesso.js';
 import { enviarArquivo, SessaoExpirada } from './envio.js';
 import { avancar, cabemNoNavegador, PESADO, proximos, repartir } from './fila.js';
+import { jaEsta } from './repetidos.js';
 import { acompanhar, anotarCancelado, enviarPacote, limparCancelados } from './segundo-plano.js';
 import { ErroZip, listarZip } from './zip.js';
 
@@ -32,7 +34,8 @@ const memoria = {
   apagar(chave) { try { localStorage.removeItem(chave); } catch { /* idem */ } },
 };
 
-const chaveDoLink = decodeURIComponent(location.hash.slice(1)) || memoria.ler('chave') || '';
+const comoApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const chaveDoLink = escolherChave({ doLink: decodeURIComponent(location.hash.slice(1)), lembrada: memoria.ler('chave'), appDoIphone: comoApp && iPhone });
 addEventListener('hashchange', () => location.reload());
 
 // ---------- conversa com o servidor ----------
@@ -134,6 +137,12 @@ async function enviar(item) {
       item.abertura = null;
       const sessao = adiantada ?? await insistir(item, () => abrirSessao(arquivo, lote));
       sinal.throwIfAborted();
+      if (!retomar && await repetido(item, arquivo)) {
+        sinal.throwIfAborted();
+        item.abertura = Promise.resolve(sessao); // se a pessoa quiser enviar mesmo assim
+        return mudar(item, 'repetido');
+      }
+      sinal.throwIfAborted();
       const { name: nome, size: tamanho } = arquivo;
       const plano = item.video && tamanho >= PESADO && !item.arquivo.abrir && { id: null, ordem: 0, nome, tamanho, tipo: lote.tipo, data: lote.data };
       memoria.gravar(item.marca, { sessao, em: retomar ? salva.em : Date.now(), ...(plano ? { plano } : {}) });
@@ -175,9 +184,14 @@ async function entregar(videos) {
   try {
     await Promise.all(videos.map(async (item) => {
       item.sessao = await abrirSessao(item.arquivo, item.lote);
+      if (await repetido(item, item.arquivo)) {
+        item.pacote = null;
+        item.abertura = Promise.resolve(item.sessao);
+        return mudar(item, 'repetido');
+      }
       if (item.estado !== 'cancelado') memoria.gravar(item.marca, { sessao: item.sessao, em: Date.now() });
     }));
-    pacote.videos = videos.filter((i) => i.estado !== 'cancelado');
+    pacote.videos = videos.filter((i) => !['cancelado', 'repetido'].includes(i.estado));
     if (!pacote.videos.length) return;
     const id = `plenus-${crypto.randomUUID()}`;
     pacote.envio = await enviarPacote({
@@ -191,7 +205,7 @@ async function entregar(videos) {
       memoria.gravar(item.marca, { sessao: item.sessao, em: Date.now(), plano: { id, ordem, nome, tamanho, tipo: item.lote.tipo, data: item.lote.data } });
     });
   } catch { // sem permissão, sem espaço no aparelho ou sem rede: a página envia do jeito normal
-    videos.forEach(devolver);
+    videos.filter((i) => i.estado !== 'repetido').forEach(devolver);
     return processarFila();
   }
   await seguir(pacote);
@@ -270,9 +284,31 @@ async function recuperar() {
   if (podeEntregar) limpar().catch(() => { /* fica para a próxima visita */ });
 }
 
-async function abrirSessao(arquivo, lote) {
+async function pastaDo(lote) {
   lote.pasta ??= api('/api/pastas', { tipo: lote.tipo, data: lote.data });
-  const { pastaId } = await lote.pasta.catch((erro) => { lote.pasta = null; throw erro; });
+  return (await lote.pasta.catch((erro) => { lote.pasta = null; throw erro; })).pastaId;
+}
+
+// Uma consulta por escolha de arquivos. Roda enquanto os envios são abertos, para não atrasar o começo.
+function consultarExistentes(novos, lote) {
+  const tamanhos = unicos(novos.map((i) => i.arquivo.size));
+  let consulta = null;
+  const existentes = () => {
+    consulta ??= pastaDo(lote).then((pastaId) => api('/api/envios/existentes', { pastaId, tamanhos })).then((r) => r.arquivos);
+    return consulta.catch((erro) => { consulta = null; throw erro; });
+  };
+  existentes().catch(() => { /* na vez de cada um, tenta de novo */ });
+  for (const item of novos) item.existentes = existentes;
+}
+
+// Na dúvida, envia: uma cópia a mais é melhor do que um arquivo a menos.
+async function repetido(item, arquivo) {
+  if (item.forcar || !item.existentes) return false;
+  return item.existentes().then((lista) => jaEsta(arquivo, lista)).catch(() => false);
+}
+
+async function abrirSessao(arquivo, lote) {
+  const pastaId = await pastaDo(lote);
   const { sessao } = await api('/api/envios', { pastaId, nome: arquivo.name, mime: arquivo.type, tamanho: arquivo.size });
   return sessao;
 }
@@ -296,10 +332,12 @@ function mudar(item, estado, alerta) {
   const { el } = item;
   const fracao = (item.enviados ?? 0) / Math.max(1, item.arquivo.size);
   if (trocou) {
-    el.classList.remove('aguardando', 'preparando', 'enviando', 'reconectando', 'enviado', 'erro');
+    el.classList.remove('aguardando', 'preparando', 'enviando', 'reconectando', 'enviado', 'erro', 'repetido');
     el.classList.add(estado);
-    el.querySelector('.repetir').hidden = estado !== 'erro' || Boolean(item.recusado);
-    el.querySelector('.cancelar').setAttribute('aria-label', `${estado === 'erro' ? 'Remover' : 'Cancelar'} ${item.arquivo.name}`);
+    const botao = el.querySelector('.repetir');
+    botao.hidden = !(estado === 'repetido' || (estado === 'erro' && !item.recusado));
+    botao.textContent = estado === 'repetido' ? 'Enviar mesmo assim' : 'Tentar de novo';
+    el.querySelector('.cancelar').setAttribute('aria-label', `${['erro', 'repetido'].includes(estado) ? 'Remover' : 'Cancelar'} ${item.arquivo.name}`);
   }
   el.querySelector('.arco').setAttribute('stroke-dasharray', `${(100 * fracao).toFixed(1)} 200`);
   escreverInfo(item);
@@ -309,7 +347,7 @@ function mudar(item, estado, alerta) {
 
 function escreverInfo(item) {
   const inicio = {
-    aguardando: 'Na fila, ', preparando: 'Preparando, ', reconectando: 'Reconectando, ', enviado: 'Enviado, ', erro: 'Não enviado, ',
+    aguardando: 'Na fila, ', preparando: 'Preparando, ', reconectando: 'Reconectando, ', enviado: 'Enviado, ', erro: 'Não enviado, ', repetido: 'Já está no Drive, ',
     enviando: `${Math.floor(100 * (item.enviados ?? 0) / Math.max(1, item.arquivo.size))}% de `,
   }[item.estado];
   const onde = $('uploads').open ? '' : ` · ${NOMES[item.lote.tipo]} ${curta(item.lote.data)}`;
@@ -323,10 +361,11 @@ function mostrarAlerta(item, texto) {
 }
 
 function atualizarResumo() {
-  const validos = itens.filter((i) => i.estado !== 'erro');
+  const repetidos = itens.filter((i) => i.estado === 'repetido').length; // já estão no Drive: não contam como envio nem como problema
+  const validos = itens.filter((i) => !['erro', 'repetido'].includes(i.estado));
   const restam = validos.filter(pendente);
   const enviados = validos.length - restam.length;
-  const erros = itens.length - validos.length;
+  const erros = itens.length - validos.length - repetidos;
   const bytes = validos.reduce((soma, i) => soma + i.arquivo.size, 0);
   const jaForam = validos.reduce((soma, i) => soma + (i.enviados ?? 0), 0);
   const fracao = bytes ? jaForam / bytes : 0;
@@ -337,14 +376,16 @@ function atualizarResumo() {
   const partes = [fotos && plural(fotos, 'foto', 'fotos'), videos && plural(videos, 'vídeo', 'vídeos')].filter(Boolean).join(', ');
   const problemas = plural(erros, 'arquivo com problema', 'arquivos com problema');
 
+  const jaEstao = `${plural(repetidos, 'arquivo já estava', 'arquivos já estavam')} no Drive`;
+
   const titulo = restam.length ? `Enviando ${plural(restam.length, 'item', 'itens')}`
-    : erros ? (enviados ? `${enviados} de ${itens.length} enviados` : 'Nada foi enviado')
-      : plural(enviados, 'envio concluído', 'envios concluídos');
+    : erros ? (enviados ? `${enviados} de ${itens.length - repetidos} enviados` : 'Nada foi enviado')
+      : !enviados && repetidos ? jaEstao : plural(enviados, 'envio concluído', 'envios concluídos');
   const andamento = `${Math.floor(100 * fracao)}% de ${tamanhoLegivel(bytes)}`;
   const soNavegador = restam.every(comNavegador);
-  const curto = restam.length ? andamento + (soNavegador ? ', já pode fechar' : falta ? `, ${falta}` : '') : erros ? problemas : partes;
+  const curto = restam.length ? andamento + (soNavegador ? ', já pode fechar' : falta ? `, ${falta}` : '') : erros ? problemas : !repetidos ? partes : enviados ? jaEstao : 'Nada foi enviado de novo';
   const longo = restam.length ? `${andamento}${falta ? `, ${falta}` : ''}. ${soNavegador ? 'Pode fechar a página: o envio continua em segundo plano.' : 'Mantenha esta tela aberta até terminar.'}`
-    : erros ? `${problemas}. Veja abaixo o que não foi enviado.` : 'Já pode fechar a página.';
+    : erros ? `${problemas}. Veja abaixo o que não foi enviado.` : `${repetidos && enviados ? `${jaEstao}. ` : ''}Já pode fechar a página.`;
 
   document.body.classList.toggle('com-envios', itens.length > 0);
   document.body.classList.toggle('pronto', itens.length > 0 && !restam.length && !erros);
@@ -368,7 +409,7 @@ function atualizarResumo() {
   const pastas = unicos(itens.map((i) => caminho(i.lote)));
   const total = tamanhoLegivel(bytes);
   definir($('resumo'), { Tipo: tipos, Culto: datas, Arquivos: partes || 'Nenhum', Tamanho: total, 'Pasta no Drive': pastas.length > 1 ? `${pastas.length} pastas` : pastas[0] });
-  definir($('numeros'), { 'Concluídos': `${enviados} de ${itens.length}`, Arquivos: partes || 'Nenhum', Tamanho: total, Culto: datas });
+  definir($('numeros'), { 'Concluídos': `${enviados} de ${itens.length - repetidos}`, Arquivos: partes || 'Nenhum', Tamanho: total, Culto: datas });
   manterTelaAcesa(!soNavegador);
 }
 
@@ -458,6 +499,7 @@ function incluir(arquivos, lote, problema = '') {
     if (!arquivo.abrir) descrever(item, arquivo);
   }
   if (repetidos) avisar(repetidos === 1 ? 'Um arquivo já estava na lista.' : `${repetidos} arquivos já estavam na lista.`);
+  if (novos.length) consultarExistentes(novos, lote);
   lancar(novos);
   arrumarLista();
   desenharMes();
@@ -484,7 +526,7 @@ function tirar(item) {
   item.el.remove();
 }
 
-function repetir(item) { mudar(item, 'aguardando'); processarFila(); }
+function repetir(item) { item.forcar ||= item.estado === 'repetido'; mudar(item, 'aguardando'); processarFila(); }
 
 function cancelar(item) {
   item.estado = 'cancelado';
@@ -616,7 +658,7 @@ function desenharMes(passo = 0) {
   $('dias').replaceChildren(...Array.from({ length: total }, (_, k) => {
     const iso = prefixo + String(k + 1).padStart(2, '0');
     const coluna = (inicio.getDay() + k) % 7;
-    const usados = itens.filter((i) => i.lote.data === iso && i.estado !== 'erro').length;
+    const usados = itens.filter((i) => i.lote.data === iso && !['erro', 'repetido'].includes(i.estado)).length;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `dia${coluna === 6 ? ' sabado' : ''}${iso === hoje() ? ' hoje' : ''}`;
@@ -692,7 +734,7 @@ function curta(iso) { return `${iso.slice(8)}/${iso.slice(5, 7)}`; }
 function paraIso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function deIso(iso) { const [a, m, d] = iso.split('-').map(Number); return new Date(a, m - 1, d); }
 function somarDias(iso, n) { const d = deIso(iso); d.setDate(d.getDate() + n); return paraIso(d); }
-function bloquear() { $('pergunta').hidden = true; $('formulario').hidden = true; $('bloqueio').hidden = false; }
+function bloquear() { document.body.classList.add('bloqueado'); $('colar-link').hidden = !comoApp; $('pergunta').hidden = true; $('formulario').hidden = true; $('bloqueio').hidden = false; }
 function hoje() { return paraIso(new Date()); }
 function tamanhoLegivel(bytes) {
   const [valor, unidade] = bytes >= 1e9 ? [bytes / 1e9, 'GB'] : bytes >= 1e6 ? [bytes / 1e6, 'MB'] : [bytes / 1e3, 'KB'];
@@ -762,6 +804,43 @@ $('uploads').onclose = arrumarLista;
 $('abrir-ajuda').onclick = () => $('ajuda').showModal();
 $('ajuda').onclick = (e) => { if (e.target === $('ajuda')) $('ajuda').close(); };
 for (const botao of document.querySelectorAll('[data-fechar]')) botao.onclick = () => botao.closest('dialog').close();
+
+// ---------- instalar como app ----------
+document.body.classList.toggle('como-app', comoApp);
+// O iPhone guarda no ícone o endereço aberto, e o app dele não enxerga a memória do Safari: a chave precisa estar no endereço.
+// O manifesto trocaria esse endereço pelo da página sem a chave, por isso só entra nos outros aparelhos.
+if (!iPhone) document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: 'app.webmanifest' }));
+else if (chaveDoLink && !location.hash) history.replaceState(null, '', `#${encodeURIComponent(chaveDoLink)}`);
+
+let convite = null; // o navegador oferece a instalação com um toque
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); convite = e; $('instalar-agora').hidden = false; });
+addEventListener('appinstalled', () => { document.body.classList.add('como-app'); $('instalar').close(); });
+$('instalar-agora').onclick = async () => {
+  const pedido = convite;
+  convite = null; // cada convite só vale uma vez; se a pessoa desistir, o passo a passo continua ali
+  $('instalar-agora').hidden = true;
+  await pedido?.prompt();
+};
+function mostrarGuia(aparelho) {
+  $('instalar').dataset.ver = aparelho;
+  for (const botao of document.querySelectorAll('[data-aparelho]')) botao.setAttribute('aria-pressed', String(botao.dataset.aparelho === aparelho));
+}
+for (const botao of document.querySelectorAll('[data-aparelho]')) botao.onclick = () => mostrarGuia(botao.dataset.aparelho);
+for (const botao of document.querySelectorAll('[data-instalar]')) botao.onclick = () => $('instalar').showModal();
+mostrarGuia(iPhone ? 'iphone' : 'android');
+if (!/Android/.test(navigator.userAgent)) escrever($('instalar-agora'), 'Instalar neste computador');
+
+$('colar-link').onsubmit = async (e) => {
+  e.preventDefault();
+  const chave = lerLink($('link-novo').value);
+  escrever($('erro-link'), '');
+  if (!chave) return escrever($('erro-link'), 'Cole o link inteiro, inclusive a parte depois do #.');
+  const r = await fetch('/api/acesso', { headers: { 'x-chave': chave } }).catch(() => null);
+  if (!r?.ok) return escrever($('erro-link'), r?.status === 401 ? 'Este link também não está valendo.' : 'Não deu para conferir. Tente de novo.');
+  memoria.gravar('chave', chave);
+  if (location.hash && !iPhone) history.replaceState(null, '', location.pathname);
+  location.reload();
+};
 
 // No computador, dá para soltar os arquivos em qualquer lugar da página.
 addEventListener('dragover', (e) => { e.preventDefault(); if (!$('escolher').classList.contains('soltar')) desenharQuadro(true); });
